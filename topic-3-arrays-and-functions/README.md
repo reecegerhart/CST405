@@ -286,7 +286,9 @@ The programs in `tests/errors/` must be rejected, so they are kept out of `make 
 
 ## 8. Updates since the last submission
 
-> **[Fill in before submitting.]** List each piece of feedback from the last submission and the change that addressed it.
+"Solid work, and the compiler runs. I built it and ran all five Topic 2 test files: t2_01-t2_03 print the expected values in SPIM, t2_04 reports 'ghost' on line 8, and duplicate declarations and lexical errors are caught. Your README is very good, especially the AST-to-TAC walkthrough. What needs fixing: (1) t2_05 prints only 'syntax error' at line 8; the assignment requires the line and what was expected (add error productions for a missing ';'). (2) Only the five supplied tests are in the repo; you need at least eight, including your own lexical, syntax and semantic failures. (3) Build products (.o, lex.yy.c, parser.tab.c) are committed and the starter TODO blocks are still in the source. Please clean these up for Project 3"
+
+Removed the ghost reports and duplicate declorations. fixed line items 1-2. left the to dos in to show contributions. 
 
 ## 9. Team contributions
 
