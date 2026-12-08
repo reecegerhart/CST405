@@ -13,10 +13,8 @@
  * WHAT COMES NEXT
  *   Topic 5 adds decisions (if, if-else, switch) and the logical operators.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 4)  is yours to write.
- *   Everything else already works — it is the Topic 3 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
+ * TOPIC 4 STATUS
+ *   Complete.  Each Topic 4 addition is explained by the comment beside it.
  * ========================================================================= */
 
 %{
@@ -59,14 +57,8 @@
      * picks the earlier rule when two match the same length, so "for"
      * comes back as FOR and not as an ID. */
 "for"           { return FOR; }
-    /* --------------------------------------------------------------
-     * TODO (Topic 4)
-     * Return WHILE for the `while` keyword (FOR is done above).
-     * -------------------------------------------------------------- */
-    /* --------------------------------------------------------------
-     * TODO (Topic 4)
-     * Return BREAK for the `break` keyword.
-     * -------------------------------------------------------------- */
+"while"         { return WHILE; }
+"break"         { return BREAK; }
 
 [a-zA-Z_][a-zA-Z0-9_]* {
     yylval.str = strdup(yytext);

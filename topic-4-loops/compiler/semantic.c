@@ -12,10 +12,8 @@
  * WHAT COMES NEXT
  *   Topic 5 adds decisions (if, if-else, switch) and the logical operators.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 4)  is yours to write.
- *   Everything else already works — it is the Topic 3 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
+ * TOPIC 4 STATUS
+ *   Complete.  Each Topic 4 addition is explained by the comment beside it.
  * ========================================================================= */
 
 /* SEMANTIC ANALYSIS IMPLEMENTATION - WITH FUNCTION SUPPORT
@@ -56,11 +54,9 @@ static Scope scopes[MAX_SCOPE_DEPTH];
 static int scopeDepth = 0;
 static char* currentFunction = NULL;
 static int inFunction = 0;
-/* --------------------------------------------------------------
- * TODO (Topic 4)
- * A counter for how many loops (Topic 5: and switches) enclose the
- * statement being checked.  `break` is legal only when it is > 0.
- * -------------------------------------------------------------- */
+/* How many loops (Topic 5: and switches) enclose the statement being checked.
+ * `break` is legal only when this is greater than zero. */
+static int breakDepth = 0;
 
 /* Initialize semantic analyzer */
 void initSemantic() {
@@ -70,6 +66,7 @@ void initSemantic() {
     functionCount   = 0;
     currentFunction = NULL;
     inFunction      = 0;
+    breakDepth      = 0;
 
     /* The built-in: print(x) */
     functions[functionCount].name       = strdup("print");
@@ -542,22 +539,25 @@ static void checkStmt(ASTNode* node) {
         case NODE_FOR:
             checkStmt(node->data.for_stmt.init);
             checkExpr(node->data.for_stmt.condition);
-            /* TODO (Topic 4, Reece): bracket this body check with
-             * breakDepth++ / breakDepth-- once breakDepth exists. */
+            /* The body is inside the break bracket; the header is not, because
+             * `break` in a loop condition would make no sense. */
+            breakDepth++;
             checkStmt(node->data.for_stmt.body);
+            breakDepth--;
             checkStmt(node->data.for_stmt.update);
             trace("  ✓ For loop checked (line %d)\n", node->lineno);
             break;
 
-/* --------------------------------------------------------------
- * TODO (Topic 4)
- * Check NODE_WHILE (NODE_FOR is done above).  Two things matter here:
- *   • visit every child (condition, body, and for-loop init/update)
- *   • bracket the BODY with breakDepth++ / breakDepth-- so that a
- *     `break` inside it is recognized as legal
- * Note the condition is NOT inside the bracket: `break` in a loop
- * condition would make no sense.
- * -------------------------------------------------------------- */
+        /* While loop (Topic 4): check the condition as an expression, then
+         * the body.  Only the BODY is bracketed by breakDepth, so a `break`
+         * inside it is legal. */
+        case NODE_WHILE:
+            checkExpr(node->data.while_stmt.condition);
+            breakDepth++;
+            checkStmt(node->data.while_stmt.body);
+            breakDepth--;
+            trace("  ✓ While loop checked (line %d)\n", node->lineno);
+            break;
 
         case NODE_BLOCK:
             enterScope();
@@ -578,13 +578,28 @@ static void checkStmt(ASTNode* node) {
             checkStmtList(node);
             break;
 
-/* --------------------------------------------------------------
- * TODO (Topic 4)
- * Check NODE_BREAK: it is legal only when breakDepth > 0, i.e. only
- * inside a loop (Topic 5 adds switch to that list).  This is the
- * smallest possible example of a CONTEXT-SENSITIVE rule — no grammar
- * can express it, which is exactly why semantic analysis exists.
- * -------------------------------------------------------------- */
+        /* Break (Topic 4): a context-sensitive rule.  No grammar can say
+         * "only inside a loop", which is why semantic analysis exists. */
+        case NODE_BREAK:
+            if (breakDepth <= 0) {
+                fprintf(stderr, "\n╔════════════════════════════════════════════════════════════╗\n");
+                fprintf(stderr, "║ SEMANTIC ERROR - Misplaced Break Statement                ║\n");
+                fprintf(stderr, "╚════════════════════════════════════════════════════════════╝\n");
+                fprintf(stderr, "  📍 Location: Line %d\n", node->lineno);
+                fprintf(stderr, "  ❌ Error: 'break' found outside of a loop\n");
+                fprintf(stderr, "  💡 Suggestion: break can only appear inside a while or for loop\n");
+                fprintf(stderr, "     → Move this break inside a loop body\n");
+                fprintf(stderr, "     → Or remove it if it's not needed\n");
+                fprintf(stderr, "  📖 Example of correct usage:\n");
+                fprintf(stderr, "     while (x < 10) {\n");
+                fprintf(stderr, "         break;  ✓  (inside loop - OK)\n");
+                fprintf(stderr, "     }\n\n");
+                semInfo.errorCount++;
+            } else {
+                trace("  ✓ Break inside a loop (line %d)\n", node->lineno);
+            }
+            break;
+
         case NODE_ARRAY_DECL:
             if (isReservedName(node->data.array_decl.name)) {
                 reportReserved(node->data.array_decl.name, node->lineno);

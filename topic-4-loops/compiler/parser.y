@@ -14,10 +14,8 @@
  * WHAT COMES NEXT
  *   Topic 5 adds decisions (if, if-else, switch) and the logical operators.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 4)  is yours to write.
- *   Everything else already works — it is the Topic 3 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
+ * TOPIC 4 STATUS
+ *   Complete.  Each Topic 4 addition is explained by the comment beside it.
  * ========================================================================= */
 
 %{
@@ -68,12 +66,8 @@ ASTNode* root = NULL;
 %token <str> ID
 %token INT PRINT
 %token RETURN
-/* Loop keyword (Topic 4) */
-%token FOR
-/* --------------------------------------------------------------
- * TODO (Topic 4)
- * Declare the remaining loop keywords: WHILE BREAK.
- * -------------------------------------------------------------- */
+/* Loop and break keywords (Topic 4) */
+%token FOR WHILE BREAK
 /* Two-character relational operators (Topic 4).  The single-character
  * ones, < and >, arrive as character literals and need no %token. */
 %token LE GE EQ NE
@@ -84,11 +78,9 @@ ASTNode* root = NULL;
 %type <node> return_stmt block func_call arg_list args
 /* For-loop non-terminals (Topic 4) */
 %type <node> for_stmt for_init for_cond for_update
-/* --------------------------------------------------------------
- * TODO (Topic 4)
- * Every new non-terminal needs its type declared here, or bison will
- * not know that $$ is an ASTNode*.  Still to add: while_stmt break_stmt
- * -------------------------------------------------------------- */
+/* While-loop and break non-terminals (Topic 4).  Each needs a type so bison
+ * knows that $$ is an ASTNode*. */
+%type <node> while_stmt break_stmt
 
 /* OPERATOR PRECEDENCE AND ASSOCIATIVITY
  * Listed from lowest to highest precedence.
@@ -205,22 +197,25 @@ stmt:
     | print_stmt
     | return_stmt
     | for_stmt              /* Topic 4 */
-/* --------------------------------------------------------------
- * TODO (Topic 4)
- * The other loop and `break` are statements too.  Add:
- *   | while_stmt
- *   | break_stmt
- * -------------------------------------------------------------- */
+    | while_stmt            /* Topic 4 */
+    | break_stmt            /* Topic 4 */
     | block
     | func_call ';' { $$ = $1; }
     ;
 
 
-/* --------------------------------------------------------------
- * TODO (Topic 4)
- * BREAK STATEMENT.  One rule, one action:
- *   break_stmt: BREAK ';' { $$ = createBreak(); } ;
- * -------------------------------------------------------------- */
+/* BREAK STATEMENT (Topic 4)
+ *   break ;
+ *
+ * The grammar only recognizes the keyword and its semicolon.  Whether the
+ * break is LEGAL (inside a loop) is a context-sensitive rule that no grammar
+ * can express, so semantic.c checks it and tac.c turns it into a GOTO to the
+ * innermost loop's exit label. */
+break_stmt:
+    BREAK ';' {
+        $$ = createBreak();
+    }
+    ;
 
 /* DECLARATION - int x; or int arr[10]; */
 decl:
@@ -301,12 +296,18 @@ for_update:
     | /* empty */ { $$ = NULL; }
     ;
 
-/* --------------------------------------------------------------
- * TODO (Topic 4)
- * WHILE (FOR is done above).
+/* WHILE LOOP (Topic 4)
+ *   while ( cond ) stmt
  *
- *   while_stmt : WHILE '(' expr ')' stmt          -> createWhile(cond, body)
- * -------------------------------------------------------------- */
+ * Unlike a for-header, the condition is required, so there is no empty
+ * alternative.  The body is any `stmt`, so a single statement and a braced
+ * block both work.  tac.c lowers this node through the same routine as `for`
+ * (a while-loop is a for-loop with no init and no update). */
+while_stmt:
+    WHILE '(' expr ')' stmt {
+        $$ = createWhile($3, $5);
+    }
+    ;
 
 /* EXPRESSION RULES */
 expr:

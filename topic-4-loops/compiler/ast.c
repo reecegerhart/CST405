@@ -12,10 +12,8 @@
  * WHAT COMES NEXT
  *   Topic 5 adds decisions (if, if-else, switch) and the logical operators.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 4)  is yours to write.
- *   Everything else already works — it is the Topic 3 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
+ * TOPIC 4 STATUS
+ *   Complete.  Each Topic 4 addition is explained by the comment beside it.
  * ========================================================================= */
 
 /* AST IMPLEMENTATION
@@ -173,13 +171,19 @@ ASTNode* createFor(ASTNode* init, ASTNode* condition, ASTNode* update, ASTNode* 
     return node;
 }
 
-/* --------------------------------------------------------------
- * TODO (Topic 4)
- * createWhile: allocate NODE_WHILE and store its children (createFor
- * above shows the pattern).  Set node->lineno = yylineno in every
- * constructor, or later phases cannot report errors against the
- * right line.
- * -------------------------------------------------------------- */
+/* Create a while-loop node (Topic 4).
+ * The condition is re-evaluated before every iteration; the body is usually
+ * a block.  Like every constructor, it records the line number so semantic
+ * errors can point at the right line. */
+ASTNode* createWhile(ASTNode* condition, ASTNode* body) {
+    ASTNode* node = malloc(sizeof(ASTNode));
+    node->type = NODE_WHILE;
+    node->lineno = yylineno;
+    node->data.while_stmt.condition = condition;
+    node->data.while_stmt.body = body;
+    return node;
+}
+
 /* Create a block statement node */
 ASTNode* createBlock(ASTNode* stmt_list) {
     ASTNode* node = malloc(sizeof(ASTNode));
@@ -211,12 +215,16 @@ ASTNode* createArrayParam(char* name) {
     return node;
 }
 
-/* --------------------------------------------------------------
- * TODO (Topic 4)
- * createBreak: a NODE_BREAK carries no data at all.  The meaning of
- * `break` is entirely about WHERE it appears, and tac.c resolves that
- * later using its break-label stack.
- * -------------------------------------------------------------- */
+/* Create a break node (Topic 4).
+ * A break carries no data: its meaning depends only on WHERE it appears,
+ * which semantic.c checks and tac.c resolves with its break-label stack. */
+ASTNode* createBreak(void) {
+    ASTNode* node = malloc(sizeof(ASTNode));
+    node->type = NODE_BREAK;
+    node->lineno = yylineno;
+    return node;
+}
+
 /* Create an array indexing node */
 ASTNode* createArrayIndex(char* name, ASTNode* index) {
     ASTNode* node = malloc(sizeof(ASTNode));
@@ -343,10 +351,21 @@ void printAST(ASTNode* node, int level) {
             }
             break;
         }
-/* --------------------------------------------------------------
- * TODO (Topic 4)
- * Print NODE_WHILE.  (NODE_FOR above shows how to label children.)
- * -------------------------------------------------------------- */
+        case NODE_WHILE: {
+            /* Label the two children, the same way NODE_FOR does. */
+            printf("WHILE\n");
+            for (int i = 0; i < level + 1; i++) printf("  ");
+            printf("COND:\n");
+            printAST(node->data.while_stmt.condition, level + 2);
+            for (int i = 0; i < level + 1; i++) printf("  ");
+            if (node->data.while_stmt.body) {
+                printf("BODY:\n");
+                printAST(node->data.while_stmt.body, level + 2);
+            } else {
+                printf("BODY: (none)\n");
+            }
+            break;
+        }
         case NODE_BLOCK:
             printf("BLOCK\n");
             printAST(node->data.block.stmt_list, level + 1);
@@ -366,9 +385,8 @@ void printAST(ASTNode* node, int level) {
             printf("INDEX:\n");
             printAST(node->data.array_index.index, level + 2);
             break;
-/* --------------------------------------------------------------
- * TODO (Topic 4)
- * Print NODE_BREAK — one line, no children.
- * -------------------------------------------------------------- */
+        case NODE_BREAK:
+            printf("BREAK\n");
+            break;
     }
 }
