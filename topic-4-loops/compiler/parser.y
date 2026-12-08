@@ -52,7 +52,20 @@ extern int yylineno;  /* Line number from scanner */
 
 void yyerror(const char* s);
 ASTNode* root = NULL;
+
+/* ERROR REPORTING (feedback from Project 2)
+ * syntaxErrorCount is bumped by yyerror().  Because the error productions
+ * below let the parser RECOVER and keep going, yyparse() may finish "successfully"
+ * after reporting errors, so the program rule checks this counter and aborts
+ * if it is not zero. */
+int syntaxErrorCount = 0;
+static void reportMissingSemicolon(const char* what);
 %}
+
+/* Ask bison for descriptive messages: instead of just "syntax error" it
+ * says what token it found and, when the choice is small enough, what it
+ * expected instead, e.g.  syntax error, unexpected INT, expecting ';'  */
+%define parse.error verbose
 
 /* SEMANTIC VALUES UNION */
 %union {
@@ -112,6 +125,10 @@ ASTNode* root = NULL;
 program:
     decl_or_func_list {
         root = $1;
+        /* Error productions let the parser recover and keep checking, so
+         * yyparse() can reach here after reporting errors.  The program is
+         * still NOT valid, so make yyparse() return failure. */
+        if (syntaxErrorCount > 0) YYABORT;
     }
     ;
 
@@ -201,6 +218,12 @@ stmt:
     | break_stmt            /* Topic 4 */
     | block
     | func_call ';' { $$ = $1; }
+    | func_call error {
+        /* ERROR PRODUCTION: a call used as a statement, missing its ';' */
+        yyerrok;
+        reportMissingSemicolon("function call");
+        $$ = $1;
+    }
     ;
 
 
@@ -215,6 +238,12 @@ break_stmt:
     BREAK ';' {
         $$ = createBreak();
     }
+    | BREAK error {
+        /* ERROR PRODUCTION: `break` with no ';' */
+        yyerrok;
+        reportMissingSemicolon("break statement");
+        $$ = createBreak();
+    }
     ;
 
 /* DECLARATION - int x; or int arr[10]; */
@@ -224,6 +253,20 @@ decl:
         free($2);
     }
     | INT ID '[' NUM ']' ';' {
+        $$ = createArrayDecl($2, $4);
+        free($2);
+    }
+    | INT ID error {
+        /* ERROR PRODUCTION: declaration missing its ';' */
+        yyerrok;
+        reportMissingSemicolon("declaration");
+        $$ = createDecl("int", $2);
+        free($2);
+    }
+    | INT ID '[' NUM ']' error {
+        /* ERROR PRODUCTION: array declaration missing its ';' */
+        yyerrok;
+        reportMissingSemicolon("array declaration");
         $$ = createArrayDecl($2, $4);
         free($2);
     }
@@ -241,6 +284,24 @@ assign:
         $$->data.assign.arrayLHS = lhs;
         free($1);
     }
+    | ID '=' expr error {
+        /* ERROR PRODUCTION: assignment missing its ';'.  The parser notices
+         * only when the NEXT token fails to fit, so bison's own message
+         * points at the line AFTER the mistake; the hint says where to look. */
+        yyerrok;
+        reportMissingSemicolon("assignment");
+        $$ = createAssign($1, $3);
+        free($1);
+    }
+    | ID '[' expr ']' '=' expr error {
+        /* ERROR PRODUCTION: array assignment missing its ';' */
+        yyerrok;
+        reportMissingSemicolon("array assignment");
+        ASTNode* lhs = createArrayIndex($1, $3);
+        $$ = createAssign(NULL, $6);
+        $$->data.assign.arrayLHS = lhs;
+        free($1);
+    }
     ;
 
 /* RETURN STATEMENT */
@@ -250,6 +311,12 @@ return_stmt:
     }
     | RETURN ';' {
         $$ = createReturn(NULL);
+    }
+    | RETURN expr error {
+        /* ERROR PRODUCTION: return missing its ';' */
+        yyerrok;
+        reportMissingSemicolon("return statement");
+        $$ = createReturn($2);
     }
     ;
 
@@ -390,11 +457,27 @@ print_stmt:
     PRINT '(' expr ')' ';' {
         $$ = createPrint($3);
     }
+    | PRINT '(' expr ')' error {
+        /* ERROR PRODUCTION: print statement missing its ';' */
+        yyerrok;
+        reportMissingSemicolon("print statement");
+        $$ = createPrint($3);
+    }
     ;
 
 %%
 
 /* ERROR HANDLING */
 void yyerror(const char* s) {
+    syntaxErrorCount++;
     fprintf(stderr, "Syntax Error at line %d: %s\n", yylineno, s);
+}
+
+/* Called from the error productions above, right after yyerror() has printed
+ * bison's message.  After a long expression bison cannot list what it
+ * expected (too many choices), so say plainly what was missing. */
+static void reportMissingSemicolon(const char* what) {
+    fprintf(stderr, "  Hint: a ';' is expected to end this %s.\n"
+                    "        Check the end of the statement just before the token above\n"
+                    "        (usually the previous line).\n\n", what);
 }
