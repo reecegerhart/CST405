@@ -15,10 +15,8 @@
  * WHAT COMES NEXT
  *   Topic 6 adds no new syntax: it measures, documents and hardens what you have.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 5)  is yours to write.
- *   Everything else already works — it is the Topic 4 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
+ * TOPIC 5 STATUS
+ *   Complete.  Each Topic 5 addition is explained by the comment beside it.
  * ========================================================================= */
 
 %{
@@ -71,22 +69,18 @@ ASTNode* root = NULL;
 %token RETURN
 %token WHILE FOR BREAK
 %token LE GE EQ NE
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * Declare the decision keywords and logical operators:
- *   IF ELSE SWITCH CASE DEFAULT AND OR
- * -------------------------------------------------------------- */
+/* Decision keywords and the two-character logical operators (Topic 5).
+ * `!` and `:` are single characters, so like '<' they need no %token. */
+%token IF ELSE SWITCH CASE DEFAULT
+%token AND OR
 
 /* NON-TERMINAL TYPES */
 %type <node> program stmt_list stmt decl assign expr print_stmt
 %type <node> decl_or_func_list decl_or_func func_def params param_list param
 %type <node> return_stmt block func_call arg_list args
 %type <node> while_stmt for_stmt for_init for_cond for_update break_stmt
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * Add the decision non-terminals: if_stmt switch_stmt case_list
- * case_clause opt_stmt_list
- * -------------------------------------------------------------- */
+/* Decision non-terminals (Topic 5).  Each builds an ASTNode*. */
+%type <node> if_stmt switch_stmt case_list case_clause opt_stmt_list
 
 /* OPERATOR PRECEDENCE AND ASSOCIATIVITY
  * Listed from lowest to highest precedence.
@@ -101,27 +95,27 @@ ASTNode* root = NULL;
  *   when bison sees ELSE it shifts (attaches it to the inner if)
  *   rather than reducing (closing the outer if first).
  */
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * Resolve the dangling-else ambiguity and give the logical operators
- * their precedence.  Four lines, and their ORDER is the whole answer:
- *   %nonassoc LOWER_THAN_ELSE
- *   %nonassoc ELSE
- *   %left OR
- *   %left AND
- * Ask yourself why OR must be listed BEFORE AND, and what would break
- * if ELSE were listed before LOWER_THAN_ELSE.
- * -------------------------------------------------------------- */
+/* Dangling else (Topic 5).  LOWER_THAN_ELSE is a pseudo-token: no rule
+ * returns it, it only lends its precedence to the if-without-else rule.
+ * Because it is listed BEFORE (= lower than) ELSE, when the parser holds
+ * "if (c) stmt" and sees ELSE, the token ELSE outranks the rule, so bison
+ * SHIFTS the else onto the inner if instead of reducing.  Listed the other
+ * way round, the rule would win, the else would bind to the OUTER if, and
+ * t5_02_dangling_else would print the wrong value. */
+%nonassoc LOWER_THAN_ELSE
+%nonassoc ELSE
+/* Logical operators (Topic 5) sit at the BOTTOM of the expression table:
+ * they combine whole comparisons, so  a < b && c < d  must group as
+ * (a < b) && (c < d).  OR is listed before AND, so AND binds tighter and
+ * a || b && c  parses as  a || (b && c), exactly as in C. */
+%left OR
+%left AND
 %left EQ NE
 %left '<' '>' LE GE
 %left '+' '-'
 %left '*' '/'
 %right UMINUS              /* unary minus                            */
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * Unary ! binds at least as tightly as unary minus.  Declare it:
- *   %right NOT
- * -------------------------------------------------------------- */
+%right NOT                 /* logical not (Topic 5): highest, so !x == y is (!x) == y */
 
 %%
 
@@ -216,29 +210,73 @@ stmt:
     | while_stmt
     | for_stmt
     | break_stmt
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * Add the decision statements: if_stmt and switch_stmt.
- * -------------------------------------------------------------- */
+    | if_stmt          /* Topic 5 */
+    | switch_stmt      /* Topic 5 */
     | block
     | func_call ';' { $$ = $1; }
     ;
 
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * SWITCH STATEMENT.
- *
- *   switch_stmt : SWITCH '(' expr ')' '{' case_list '}'
- *   case_list   : (empty) | case_list case_clause
- *   case_clause : CASE NUM ':' opt_stmt_list | DEFAULT ':' opt_stmt_list
- *   opt_stmt_list : (empty) | stmt_list
- *
- * case_list builds a LINKED LIST of clauses in source order — append to
- * the tail, do not prepend, because fall-through depends on the order.
- * A case body may be empty; that is how `case 4: case 5: ...` works.
- * -------------------------------------------------------------- */
+/* SWITCH STATEMENT (Topic 5)
+ *   switch (expr) { case 1: ... case 2: ... default: ... }
+ * The clauses form a linked list through NODE_CASE->next. */
+switch_stmt:
+    SWITCH '(' expr ')' '{' case_list '}' {
+        $$ = createSwitch($3, $6);
+    }
+    ;
 
-/* BREAK STATEMENT — leave the innermost loop (Topic 5: or switch) early */
+/* CASE LIST — zero or more clauses, kept in SOURCE ORDER.
+ * The rule is left-recursive (case_list case_clause), so clauses arrive
+ * first to last; each new one is APPENDED at the tail.  Prepending would
+ * reverse the list, and fall-through (which runs into the NEXT clause)
+ * would then run into the wrong body.  Walking to the tail is O(n) per
+ * clause, which is fine for the handful of cases a switch has. */
+case_list:
+    /* empty */ {
+        $$ = NULL;
+    }
+    | case_list case_clause {
+        if (!$1) {
+            $$ = $2;                              /* first clause = head */
+        } else {
+            ASTNode* tail = $1;
+            while (tail->data.case_clause.next) tail = tail->data.case_clause.next;
+            tail->data.case_clause.next = $2;     /* append at the tail */
+            $$ = $1;
+        }
+    }
+    ;
+
+/* CASE CLAUSE — `case N:` or `default:` followed by optional statements.
+ * Only non-negative integer constants (NUM) are allowed as labels.
+ * The clause is only reduced after the parser has read the token AFTER
+ * its body (usually on the next line), so yylineno is late by then.  The
+ * mid-rule action { ... } runs right after the keyword and records the
+ * keyword's own line ($<num>2), which the semantic errors then report. */
+case_clause:
+    CASE { $<num>$ = yylineno; } NUM ':' opt_stmt_list {
+        $$ = createCase($3, 0, $5);
+        $$->lineno = $<num>2;
+    }
+    | DEFAULT { $<num>$ = yylineno; } ':' opt_stmt_list {
+        $$ = createCase(0, 1, $4);
+        $$->lineno = $<num>2;
+    }
+    ;
+
+/* OPTIONAL STATEMENT LIST — an empty body is what lets labels share code:
+ *   case 4:            <- empty body, falls through
+ *   case 5: print(45); */
+opt_stmt_list:
+    /* empty */ {
+        $$ = NULL;
+    }
+    | stmt_list {
+        $$ = $1;
+    }
+    ;
+
+/* BREAK STATEMENT — leave the innermost loop or switch early */
 break_stmt:
     BREAK ';' {
         $$ = createBreak();
@@ -281,18 +319,23 @@ return_stmt:
     }
     ;
 
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * IF STATEMENT — two forms, and the dangling-else problem.
+/* IF STATEMENT (Topic 5) — two forms, and the dangling-else problem.
  *
- *   if_stmt : IF '(' expr ')' stmt %prec LOWER_THAN_ELSE
- *           | IF '(' expr ')' stmt ELSE stmt
- *
- * Build them with createIf(cond, thenStmt, elseStmt); pass NULL for
- * elseStmt in the first form.  The %prec marker is what tells bison to
- * attach a trailing `else` to the NEAREST `if`.  Build it once without
- * the marker and read the conflict report — that report is the lesson.
- * -------------------------------------------------------------- */
+ * In  if (a) if (b) s1 else s2  the parser, holding "if (b) s1" and
+ * seeing ELSE, could REDUCE the inner if (else goes to the outer if) or
+ * SHIFT the else (else goes to the inner if).  Without %prec bison reports
+ * this as a shift/reduce conflict (1 conflict; see README).  %prec
+ * LOWER_THAN_ELSE gives the first rule a precedence BELOW the ELSE token,
+ * so bison shifts: the else binds to the NEAREST if, as in C, and
+ * `bison -v parser.y` reports no conflicts. */
+if_stmt:
+    IF '(' expr ')' stmt %prec LOWER_THAN_ELSE {
+        $$ = createIf($3, $5, NULL);       /* no else: else_stmt is NULL */
+    }
+    | IF '(' expr ')' stmt ELSE stmt {
+        $$ = createIf($3, $5, $7);
+    }
+    ;
 
 /* WHILE LOOP */
 while_stmt:
@@ -410,11 +453,18 @@ expr:
     | '-' expr %prec UMINUS {
         $$ = createBinOp('u', $2, NULL);  /* 'u' for unary minus */
     }
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * The three logical operators.  Codes: '&' for &&, '|' for ||, '!' for !.
- * ! is unary, so pass NULL as the right operand — exactly like unary minus.
- * -------------------------------------------------------------- */
+    /* Logical operators (Topic 5).  They reuse NODE_BINOP with one-character
+     * codes, like the relational operators above.  Every one yields exactly
+     * 0 or 1; the code generator is what guarantees that. */
+    | expr AND expr {
+        $$ = createBinOp('&', $1, $3);  /* '&' for && */
+    }
+    | expr OR expr {
+        $$ = createBinOp('|', $1, $3);  /* '|' for || */
+    }
+    | '!' expr %prec NOT {
+        $$ = createBinOp('!', $2, NULL);  /* '!' is unary: no right operand, like 'u' */
+    }
     | '(' expr ')' {
         $$ = $2;
     }

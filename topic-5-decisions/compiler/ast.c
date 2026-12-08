@@ -12,10 +12,8 @@
  * WHAT COMES NEXT
  *   Topic 6 adds no new syntax: it measures, documents and hardens what you have.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 5)  is yours to write.
- *   Everything else already works — it is the Topic 4 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
+ * TOPIC 5 STATUS
+ *   Complete.  Each Topic 5 addition is explained by the comment beside it.
  * ========================================================================= */
 
 /* AST IMPLEMENTATION
@@ -159,11 +157,19 @@ ASTNode* createReturn(ASTNode* expr) {
     return node;
 }
 
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * createIf: allocate a NODE_IF and store condition, then-branch and
- * else-branch (NULL when the source had no `else`).
- * -------------------------------------------------------------- */
+/* Create an if node (Topic 5).  elseStmt is NULL when the source had no
+ * `else`; every later phase checks for that NULL. */
+ASTNode* createIf(ASTNode* condition, ASTNode* thenStmt, ASTNode* elseStmt) {
+    ASTNode* node = malloc(sizeof(ASTNode));
+    node->type = NODE_IF;
+    node->lineno = yylineno;
+    node->data.if_stmt.condition = condition;
+    node->data.if_stmt.then_stmt = thenStmt;
+    node->data.if_stmt.else_stmt = elseStmt;
+    return node;
+}
+
+
 /* Create a while loop node */
 ASTNode* createWhile(ASTNode* condition, ASTNode* body) {
     ASTNode* node = malloc(sizeof(ASTNode));
@@ -220,12 +226,32 @@ ASTNode* createArrayParam(char* name) {
     return node;
 }
 
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * createSwitch and createCase: allocate NODE_SWITCH / NODE_CASE.
- * A new case clause always starts with next = NULL; parser.y links
- * the clauses together in source order.
- * -------------------------------------------------------------- */
+/* Create a switch node (Topic 5).  `cases` is the head of the NODE_CASE
+ * list that parser.y built in source order (NULL for an empty switch). */
+ASTNode* createSwitch(ASTNode* expr, ASTNode* cases) {
+    ASTNode* node = malloc(sizeof(ASTNode));
+    node->type = NODE_SWITCH;
+    node->lineno = yylineno;
+    node->data.switch_stmt.expr = expr;
+    node->data.switch_stmt.cases = cases;
+    return node;
+}
+
+/* Create one case clause (Topic 5).  For `default:` isDefault is 1 and
+ * value is unused.  A new clause always starts with next = NULL;
+ * parser.y links the clauses together. */
+ASTNode* createCase(int value, int isDefault, ASTNode* body) {
+    ASTNode* node = malloc(sizeof(ASTNode));
+    node->type = NODE_CASE;
+    node->lineno = yylineno;
+    node->data.case_clause.value = value;
+    node->data.case_clause.isDefault = isDefault;
+    node->data.case_clause.body = body;
+    node->data.case_clause.next = NULL;
+    return node;
+}
+
+
 /* Create a break statement node */
 ASTNode* createBreak(void) {
     ASTNode* node = malloc(sizeof(ASTNode));
@@ -342,11 +368,21 @@ void printAST(ASTNode* node, int level) {
                 printAST(node->data.ret.expr, level + 1);
             }
             break;
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * Print a NODE_IF: label it, then recurse into condition, then-branch
- * and (if present) else-branch, each indented one level deeper.
- * -------------------------------------------------------------- */
+        case NODE_IF:
+            /* Topic 5: condition, then-branch and (if any) else-branch */
+            printf("IF\n");
+            for (int i = 0; i < level + 1; i++) printf("  ");
+            printf("CONDITION:\n");
+            printAST(node->data.if_stmt.condition, level + 2);
+            for (int i = 0; i < level + 1; i++) printf("  ");
+            printf("THEN:\n");
+            printAST(node->data.if_stmt.then_stmt, level + 2);
+            if (node->data.if_stmt.else_stmt) {
+                for (int i = 0; i < level + 1; i++) printf("  ");
+                printf("ELSE:\n");
+                printAST(node->data.if_stmt.else_stmt, level + 2);
+            }
+            break;
         case NODE_WHILE:
             printf("WHILE\n");
             for (int i = 0; i < level + 1; i++) printf("  ");
@@ -406,10 +442,27 @@ void printAST(ASTNode* node, int level) {
             printf("INDEX:\n");
             printAST(node->data.array_index.index, level + 2);
             break;
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * Print NODE_SWITCH and NODE_CASE.  Walk the clause list via ->next.
- * -------------------------------------------------------------- */
+        case NODE_SWITCH:
+            /* Topic 5: the controlling expression, then every clause in
+             * source order (printAST on the head walks the whole list). */
+            printf("SWITCH\n");
+            for (int i = 0; i < level + 1; i++) printf("  ");
+            printf("EXPR:\n");
+            printAST(node->data.switch_stmt.expr, level + 2);
+            printAST(node->data.switch_stmt.cases, level + 1);
+            break;
+        case NODE_CASE:
+            /* One clause, then its siblings at the SAME level via ->next */
+            if (node->data.case_clause.isDefault) printf("DEFAULT:\n");
+            else                                  printf("CASE %d:\n", node->data.case_clause.value);
+            if (node->data.case_clause.body) {
+                printAST(node->data.case_clause.body, level + 1);
+            } else {
+                for (int i = 0; i < level + 1; i++) printf("  ");
+                printf("(empty: falls through)\n");
+            }
+            printAST(node->data.case_clause.next, level);
+            break;
         case NODE_BREAK:
             printf("BREAK\n");
             break;

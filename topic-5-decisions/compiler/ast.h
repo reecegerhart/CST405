@@ -12,10 +12,8 @@
  * WHAT COMES NEXT
  *   Topic 6 adds no new syntax: it measures, documents and hardens what you have.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 5)  is yours to write.
- *   Everything else already works — it is the Topic 4 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
+ * TOPIC 5 STATUS
+ *   Complete.  Each Topic 5 addition is explained by the comment beside it.
  * ========================================================================= */
 
 #ifndef AST_H
@@ -49,11 +47,10 @@ typedef enum {
     NODE_BLOCK,       /* Block statement { ... } */
     NODE_ARRAY_DECL,  /* Array declaration (e.g., int arr[10] or int arr[]) */
     NODE_ARRAY_INDEX, /* Array indexing (e.g., arr[i]) */
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * Add the decision node kinds:
- *   NODE_IF, NODE_SWITCH, NODE_CASE
- * -------------------------------------------------------------- */
+    /* Decision nodes (Topic 5) */
+    NODE_IF,          /* if (cond) stmt [else stmt] */
+    NODE_SWITCH,      /* switch (expr) { case_list } */
+    NODE_CASE,        /* One `case N:` or `default:` clause of a switch */
 } NodeType;
 
 /* AST NODE STRUCTURE
@@ -137,11 +134,14 @@ typedef struct ASTNode {
             struct ASTNode* expr;       /* Expression to return (NULL for void) */
         } ret;
 
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * A NODE_IF needs three children: condition, then-branch, else-branch.
- * else_stmt is NULL when the source had no `else`.
- * -------------------------------------------------------------- */
+        /* If statement (NODE_IF) (Topic 5)
+         * else_stmt is NULL when the source had no `else`. */
+        struct {
+            struct ASTNode* condition;  /* Any expression: non-zero is true */
+            struct ASTNode* then_stmt;  /* Runs when the condition is true  */
+            struct ASTNode* else_stmt;  /* Runs otherwise (NULL = no else)  */
+        } if_stmt;
+
         /* While loop (NODE_WHILE) */
         struct {
             struct ASTNode* condition;  /* Loop condition */
@@ -180,19 +180,22 @@ typedef struct ASTNode {
             struct ASTNode* index;      /* Index expression */
         } array_index;
 
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * A NODE_SWITCH holds the controlling expression and a LINKED LIST of
- * case clauses, in source order.
- * -------------------------------------------------------------- */
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * A NODE_CASE is one clause of a switch.  It needs: the case constant,
- * a flag saying whether it is the `default` clause, the body statement
- * list (which may be NULL), and a `next` pointer to the following
- * clause.  The `next` pointer is what preserves source order, and
- * source order is what makes fall-through work.
- * -------------------------------------------------------------- */
+        /* Switch statement (NODE_SWITCH) (Topic 5) */
+        struct {
+            struct ASTNode* expr;       /* Controlling expression (evaluated once) */
+            struct ASTNode* cases;      /* Head of the NODE_CASE list, in source order */
+        } switch_stmt;
+
+        /* One clause of a switch (NODE_CASE) (Topic 5)
+         * The `next` pointer keeps the clauses in source order, and source
+         * order is what makes fall-through work: a body with no `break`
+         * runs straight into the body of the NEXT clause in this list. */
+        struct {
+            int value;                  /* The case constant (unused for default) */
+            int isDefault;              /* 1 for `default:`, 0 for `case N:`      */
+            struct ASTNode* body;       /* Statements of the clause (may be NULL) */
+            struct ASTNode* next;       /* Following clause, NULL for the last    */
+        } case_clause;
     } data;
 } ASTNode;
 
@@ -221,13 +224,10 @@ ASTNode* createBlock(ASTNode* stmt_list);                       /* Create block 
 ASTNode* createWhile(ASTNode* condition, ASTNode* body);
 ASTNode* createFor(ASTNode* init, ASTNode* condition, ASTNode* update, ASTNode* body);
 ASTNode* createBreak(void);
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * Declare the constructors for the decision nodes:
- *   createIf(condition, thenStmt, elseStmt)
- *   createSwitch(expr, cases)
- *   createCase(value, isDefault, body)
- * -------------------------------------------------------------- */
+/* Decision nodes (Topic 5) */
+ASTNode* createIf(ASTNode* condition, ASTNode* thenStmt, ASTNode* elseStmt);  /* elseStmt may be NULL */
+ASTNode* createSwitch(ASTNode* expr, ASTNode* cases);                         /* cases = head of NODE_CASE list */
+ASTNode* createCase(int value, int isDefault, ASTNode* body);                /* next starts as NULL */
 
 /* Array nodes */
 ASTNode* createArrayDecl(char* name, int size);                 /* Create array declaration */

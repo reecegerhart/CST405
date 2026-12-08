@@ -12,10 +12,8 @@
  * WHAT COMES NEXT
  *   Topic 6 adds no new syntax: it measures, documents and hardens what you have.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 5)  is yours to write.
- *   Everything else already works — it is the Topic 4 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
+ * TOPIC 5 STATUS
+ *   Complete.  Each Topic 5 addition is explained by the comment beside it.
  * ========================================================================= */
 
 /* ============================================================================
@@ -537,14 +535,37 @@ void generateMIPSFromTAC(const char* filename) {
                 break;
             }
 
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * LOGICAL OPERATORS.  The trap here is that MIPS `and` and `or` are
- * BITWISE:  2 and 1  is 0, but in C  2 && 1  is 1.  So normalize each
- * operand to exactly 0 or 1 first ( sne $t, $operand, $zero ) and
- * only then apply the bitwise instruction.
- *   !x  is just  seq $d, $x, $zero.
- * -------------------------------------------------------------- */
+            /* ---------- logical operators (Topic 5) ----------------------
+             * MIPS `and` / `or` are BITWISE: 2 and 1 is 0, but 2 && 1 is 1.
+             * So each operand is first normalized to exactly 0 or 1 with
+             * sne, and only then combined.
+             *
+             * The right operand is normalized into $v1, which the register
+             * cache never hands out ($v0/$v1 are outside $t0-$t9 and $v1 is
+             * otherwise unused).  Taking a cache register here instead could
+             * evict, and so clobber, one of this instruction's own operands.
+             * Normalizing b first also keeps the result right if d happens to
+             * share a register with a or b.                                   */
+            case TAC_AND: case TAC_OR: {
+                int a = operandReg(i->arg1);
+                int b = operandReg(i->arg2);
+                int d = defReg(i->result);
+                const char* op = (i->op == TAC_AND) ? "and" : "or";
+                fprintf(out, "    sne  $v1, $t%d, $zero      # normalize %s to 0/1\n", b, i->arg2);
+                fprintf(out, "    sne  $t%d, $t%d, $zero       # normalize %s to 0/1\n", d, a, i->arg1);
+                fprintf(out, "    %-4s $t%d, $t%d, $v1        # %s = %s %s %s\n",
+                        op, d, d, i->result, i->arg1,
+                        (i->op == TAC_AND) ? "&&" : "||", i->arg2);
+                break;
+            }
+
+            case TAC_NOT: {
+                /* !x is 1 exactly when x == 0, so one seq does it all. */
+                int a = operandReg(i->arg1);
+                int d = defReg(i->result);
+                fprintf(out, "    seq  $t%d, $t%d, $zero       # %s = !%s\n", d, a, i->result, i->arg1);
+                break;
+            }
 
             /* ---------- assignment --------------------------------------- */
             case TAC_ASSIGN: {

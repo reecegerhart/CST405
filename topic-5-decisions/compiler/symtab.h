@@ -10,10 +10,8 @@
  * WHAT COMES NEXT
  *   Topic 6 adds no new syntax: it measures, documents and hardens what you have.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 5)  is yours to write.
- *   Everything else already works — it is the Topic 4 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
+ * TOPIC 5 STATUS
+ *   Complete.  Each Topic 5 addition is explained by the comment beside it.
  * ========================================================================= */
 
 #ifndef SYMTAB_H

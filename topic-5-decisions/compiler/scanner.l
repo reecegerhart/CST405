@@ -13,10 +13,8 @@
  * WHAT COMES NEXT
  *   Topic 6 adds no new syntax: it measures, documents and hardens what you have.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 5)  is yours to write.
- *   Everything else already works — it is the Topic 4 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
+ * TOPIC 5 STATUS
+ *   Complete.  Each Topic 5 addition is explained by the comment beside it.
  * ========================================================================= */
 
 %{
@@ -55,17 +53,16 @@
 "int"           { return INT; }
 "print"         { return PRINT; }
 "return"        { return RETURN; }
-    /* --------------------------------------------------------------
-     * TODO (Topic 5)
-     * Return the IF and ELSE tokens for the `if` and `else` keywords.
-     * One line each, exactly like the `int` and `print` rules above.
-     * -------------------------------------------------------------- */
+    /* Decision keywords (Topic 5).  Like every keyword they sit ABOVE the
+     * identifier rule: "if" matches both rules at the same length, so the
+     * first one written wins and it comes back as IF, not as an ID. */
+"if"            { return IF; }
+"else"          { return ELSE; }
 "while"         { return WHILE; }
 "for"           { return FOR; }
-    /* --------------------------------------------------------------
-     * TODO (Topic 5)
-     * Return SWITCH, CASE and DEFAULT for the switch keywords.
-     * -------------------------------------------------------------- */
+"switch"        { return SWITCH; }
+"case"          { return CASE; }
+"default"       { return DEFAULT; }
 "break"         { return BREAK; }
 
 [a-zA-Z_][a-zA-Z0-9_]* {
@@ -78,11 +75,11 @@
     return NUM;
 }
 
-    /* --------------------------------------------------------------
-     * TODO (Topic 5)
-     * Return AND and OR for the logical operators && and ||.
-     * Think about longest match: does `&&` need its own rule to beat anything?
-     * -------------------------------------------------------------- */
+    /* Logical AND / OR (Topic 5).  There is no single-character & or | rule,
+     * so nothing competes with these; without them a lone & would fall to the
+     * catch-all rule at the bottom and be reported as a lexical error. */
+"&&"            { return AND; }
+"||"            { return OR; }
 
 "<="            { return LE; }
 ">="            { return GE; }
@@ -96,18 +93,15 @@
 
 "<"             { return '<'; }
 ">"             { return '>'; }
-    /* --------------------------------------------------------------
-     * TODO (Topic 5)
-     * Return the logical-not operator.
-     * -------------------------------------------------------------- */
+    /* Logical NOT (Topic 5).  Longest match keeps "!=" as NE: on "!=" the NE
+     * rule matches two characters and this rule only one, so NE wins no
+     * matter where either rule sits in the file. */
+"!"             { return '!'; }
 
 "="             { return '='; }
 
 ";"             { return ';'; }
-    /* --------------------------------------------------------------
-     * TODO (Topic 5)
-     * Return ':' — needed to write `case 3:` and `default:`.
-     * -------------------------------------------------------------- */
+":"             { return ':'; }   /* ends a label: case 3:  default: (Topic 5) */
 "("             { return '('; }
 ")"             { return ')'; }
 "{"             { return '{'; }

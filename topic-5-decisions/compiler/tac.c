@@ -13,10 +13,8 @@
  * WHAT COMES NEXT
  *   Topic 6 adds no new syntax: it measures, documents and hardens what you have.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 5)  is yours to write.
- *   Everything else already works — it is the Topic 4 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
+ * TOPIC 5 STATUS
+ *   Complete.  Each Topic 5 addition is explained by the comment beside it.
  * ========================================================================= */
 
 #include <stdio.h>
@@ -224,10 +222,11 @@ char* generateTACExpr(ASTNode* node) {
                 case 'e': op = TAC_EQ; break;  /* == */
                 case 'n': op = TAC_NE; break;  /* != */
                 case 'u': op = TAC_NEG; break; /* unary - */
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * Map the logical operator codes to TAC_AND, TAC_OR and TAC_NOT.
- * -------------------------------------------------------------- */
+                /* Logical operators (Topic 5).  No short-circuit: both
+                 * operands of && and || were already evaluated above. */
+                case '&': op = TAC_AND; break; /* && */
+                case '|': op = TAC_OR;  break; /* || */
+                case '!': op = TAC_NOT; break; /* !  (arg1 only, like NEG) */
                 default:  op = TAC_ADD; break;
             }
 
@@ -330,20 +329,35 @@ static void generateTACStmt(ASTNode* node) {
             break;
         }
 
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * Lower a NODE_IF to labels and jumps.  There is no `if` in TAC; the
- * shape you want is:
- *      t = <condition>
- *      IF_FALSE t GOTO Lelse
- *      <then branch>
- *      GOTO Lend
- *   Lelse:
- *      <else branch>
- *   Lend:
- * Handle the no-else case by jumping straight to Lend.
- * Every label you need comes from newLabel().
- * -------------------------------------------------------------- */
+        case NODE_IF: {
+            /* IF TAC GENERATION (Topic 5).  TAC has no `if`, only jumps:
+             *      t = <condition>
+             *      IF_FALSE t GOTO Lelse        (Lend when there is no else)
+             *      <then branch>
+             *      GOTO Lend                    (only when there is an else)
+             *   Lelse:
+             *      <else branch>
+             *   Lend:                                                     */
+            int hasElse = node->data.if_stmt.else_stmt != NULL;
+            char* labelElse = hasElse ? newLabel() : NULL;
+            char* labelEnd  = newLabel();
+
+            char* cond = generateTACExpr(node->data.if_stmt.condition);
+            appendTAC(createTAC(TAC_IF_FALSE, cond, hasElse ? labelElse : labelEnd, NULL));
+            freeTemp(cond);   /* the branch has consumed it */
+
+            generateTACStmt(node->data.if_stmt.then_stmt);
+
+            if (hasElse) {
+                appendTAC(createTAC(TAC_GOTO, labelEnd, NULL, NULL));   /* skip the else */
+                appendTAC(createTAC(TAC_LABEL, NULL, NULL, labelElse));
+                generateTACStmt(node->data.if_stmt.else_stmt);
+            }
+
+            appendTAC(createTAC(TAC_LABEL, NULL, NULL, labelEnd));
+            break;
+        }
+
         case NODE_WHILE: {
             /* Generate labels */
             char* labelStart = newLabel();
@@ -456,24 +470,86 @@ static void generateTACStmt(ASTNode* node) {
             break;
         }
 
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * Lower NODE_SWITCH.  The shape that makes fall-through fall out for
- * free is a DISPATCH section followed by a BODY section:
- *
- *    DECL __swN ; __swN = <controlling expr>   (evaluated ONCE)
- *    t = __swN == c0 ; IF_FALSE t -> next ; GOTO Lbody0
- *    ... one test per case ...
- *    GOTO Ldefault (or Lend when there is no default)
- *  Lbody0: <body of case 0>      <- no jump at the end:
- *  Lbody1: <body of case 1>         control falls into the next body,
- *  Lend:                            which IS fall-through
- *
- * `break` becomes GOTO Lend, so push Lend on the break-label stack
- * before generating the bodies.
- * A jump TABLE is the classic alternative — faster, but only when the
- * case values are dense.  Discuss the trade-off in your write-up.
- * -------------------------------------------------------------- */
+        case NODE_SWITCH: {
+            /* SWITCH TAC GENERATION (Topic 5)
+             * A switch is lowered as a DISPATCH section (a compare chain)
+             * followed by a BODY section:
+             *
+             *      DECL int __swN
+             *      __swN = <controlling expr>      evaluated exactly ONCE
+             *      t = __swN == c0
+             *      IF_TRUE t GOTO Lbody0           one test per `case`
+             *      t = __swN == c1
+             *      IF_TRUE t GOTO Lbody1
+             *      GOTO Ldefault                   or Lend if no default
+             *  Lbody0:  <body of clause 0>         no jump at the end, so
+             *  Lbody1:  <body of clause 1>         control falls into the
+             *  Lend:                               next body: fall-through
+             *
+             * Copying the expression into a hidden variable means a side
+             * effect in it (a call) runs once, not once per test.  Each
+             * switch gets its own __swN so nested switches never collide.
+             * shortcut: a program that declares its own variable named
+             * __swN would clash; use a character the scanner rejects if
+             * that ever matters.
+             *
+             * A compare chain costs one test per case.  A jump table would
+             * be O(1), but only pays off when the case values are dense,
+             * and needs a bounds check plus a table in .data; for a handful
+             * of sparse cases the chain is simpler and just as fast. */
+            static int switchCount = 0;
+            char swVar[24];
+            snprintf(swVar, sizeof swVar, "__sw%d", switchCount++);
+
+            char* value = generateTACExpr(node->data.switch_stmt.expr);
+            appendTAC(createTAC(TAC_DECL, "int", NULL, swVar));
+            appendTAC(createTAC(TAC_ASSIGN, value, NULL, swVar));
+            freeTemp(value);
+
+            /* One body label per clause, in source order.  Clauses are
+             * counted first so the labels can be made before any is used. */
+            int n = 0;
+            for (ASTNode* c = node->data.switch_stmt.cases; c; c = c->data.case_clause.next) n++;
+            char** bodyLabel = malloc((n > 0 ? n : 1) * sizeof(char*));
+            char* labelEnd = newLabel();
+            char* defaultLabel = NULL;
+
+            /* Dispatch: test every `case` in order.  `default` is skipped
+             * here and remembered by identity, so it may appear anywhere
+             * in the list, not only last. */
+            int k = 0;
+            for (ASTNode* c = node->data.switch_stmt.cases; c; c = c->data.case_clause.next, k++) {
+                bodyLabel[k] = newLabel();
+                if (c->data.case_clause.isDefault) {
+                    defaultLabel = bodyLabel[k];
+                    continue;
+                }
+                char constStr[24];
+                snprintf(constStr, sizeof constStr, "%d", c->data.case_clause.value);
+                char* t = allocTemp();
+                appendTAC(createTAC(TAC_EQ, swVar, constStr, t));
+                appendTAC(createTAC(TAC_IF_TRUE, t, bodyLabel[k], NULL));
+                freeTemp(t);
+            }
+            /* No case matched: go to default, or leave the switch. */
+            appendTAC(createTAC(TAC_GOTO, defaultLabel ? defaultLabel : labelEnd, NULL, NULL));
+
+            /* Bodies, back to back.  `break` inside them jumps to labelEnd
+             * (top of the break-label stack); a `break` in a switch inside
+             * a loop therefore leaves only the switch. */
+            pushBreakLabel(labelEnd);
+            k = 0;
+            for (ASTNode* c = node->data.switch_stmt.cases; c; c = c->data.case_clause.next, k++) {
+                appendTAC(createTAC(TAC_LABEL, NULL, NULL, bodyLabel[k]));
+                generateTACStmtList(c->data.case_clause.body);
+            }
+            popBreakLabel();
+
+            appendTAC(createTAC(TAC_LABEL, NULL, NULL, labelEnd));
+            free(bodyLabel);
+            break;
+        }
+
         case NODE_BREAK: {
             /* BREAK STATEMENT TAC GENERATION
              * Emit an unconditional jump to the innermost enclosing switch/loop

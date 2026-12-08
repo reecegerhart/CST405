@@ -12,10 +12,8 @@
  * WHAT COMES NEXT
  *   Topic 6 adds no new syntax: it measures, documents and hardens what you have.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 5)  is yours to write.
- *   Everything else already works — it is the Topic 4 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
+ * TOPIC 5 STATUS
+ *   Complete.  Each Topic 5 addition is explained by the comment beside it.
  * ========================================================================= */
 
 /* SEMANTIC ANALYSIS IMPLEMENTATION - WITH FUNCTION SUPPORT
@@ -533,13 +531,18 @@ static void checkStmt(ASTNode* node) {
             }
             break;
 
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * Check a NODE_IF: the condition is an expression, the branches are
- * statements.  Nothing about `if` needs a new kind of check — it just
- * needs all three children visited, which is the point: analysis
- * recurses over structure, and new structure means new recursion.
- * -------------------------------------------------------------- */
+        case NODE_IF:
+            /* IF (Topic 5).  No new kind of rule: the condition is checked
+             * as an expression (any int value, non-zero is true) and both
+             * branches as statements.  New structure, same recursion. */
+            trace("  ✓ Checking if statement at line %d\n", node->lineno);
+            checkExpr(node->data.if_stmt.condition);
+            checkStmt(node->data.if_stmt.then_stmt);
+            if (node->data.if_stmt.else_stmt) {     /* NULL when there was no else */
+                checkStmt(node->data.if_stmt.else_stmt);
+            }
+            break;
+
         case NODE_WHILE:
             trace("  ✓ Checking while loop at line %d\n", node->lineno);
 
@@ -647,16 +650,60 @@ static void checkStmt(ASTNode* node) {
             checkStmtList(node);
             break;
 
-/* --------------------------------------------------------------
- * TODO (Topic 5)
- * Check a NODE_SWITCH.  Beyond visiting the children, a switch has
- * two rules of its own worth enforcing:
- *   • at most ONE default clause
- *   • no two case labels with the same constant value
- * Both are errors a student compiler can catch cheaply and a
- * programmer is genuinely glad to have caught.
- * Remember breakDepth++/-- around the clause bodies.
- * -------------------------------------------------------------- */
+        case NODE_SWITCH: {
+            /* SWITCH (Topic 5).  Besides visiting the children, a switch has
+             * two rules the grammar cannot express (it only sees one clause
+             * at a time), so they are enforced here:
+             *   • at most ONE default clause
+             *   • no two case labels with the same constant value
+             * Each error is reported and counted, and checking continues so
+             * every problem is listed in one run. */
+            trace("  ✓ Checking switch statement at line %d\n", node->lineno);
+            checkExpr(node->data.switch_stmt.expr);
+
+            ASTNode* firstDefault = NULL;
+            for (ASTNode* c = node->data.switch_stmt.cases; c; c = c->data.case_clause.next) {
+                if (c->data.case_clause.isDefault) {
+                    if (firstDefault) {
+                        fprintf(stderr, "\n╔════════════════════════════════════════════════════════════╗\n");
+                        fprintf(stderr, "║ SEMANTIC ERROR - Duplicate default                        ║\n");
+                        fprintf(stderr, "╚════════════════════════════════════════════════════════════╝\n");
+                        fprintf(stderr, "  📍 Location: Line %d\n", c->lineno);
+                        fprintf(stderr, "  ❌ Error: switch has more than one 'default' clause "
+                                        "(the first is on line %d)\n", firstDefault->lineno);
+                        fprintf(stderr, "  💡 Suggestion: Keep one 'default:' and merge the other's statements into it\n\n");
+                        semInfo.errorCount++;
+                    } else {
+                        firstDefault = c;
+                    }
+                    continue;
+                }
+                /* Compare against every EARLIER case: O(n^2), fine for a switch */
+                for (ASTNode* p = node->data.switch_stmt.cases; p != c; p = p->data.case_clause.next) {
+                    if (!p->data.case_clause.isDefault &&
+                        p->data.case_clause.value == c->data.case_clause.value) {
+                        fprintf(stderr, "\n╔════════════════════════════════════════════════════════════╗\n");
+                        fprintf(stderr, "║ SEMANTIC ERROR - Duplicate case value                     ║\n");
+                        fprintf(stderr, "╚════════════════════════════════════════════════════════════╝\n");
+                        fprintf(stderr, "  📍 Location: Line %d\n", c->lineno);
+                        fprintf(stderr, "  ❌ Error: 'case %d:' appears more than once in this switch "
+                                        "(first on line %d)\n", c->data.case_clause.value, p->lineno);
+                        fprintf(stderr, "  💡 Suggestion: Remove one of them, or merge their statements\n\n");
+                        semInfo.errorCount++;
+                        break;      /* report each duplicate once */
+                    }
+                }
+            }
+
+            /* Bodies: `break` is legal inside a switch, so raise breakDepth */
+            breakDepth++;
+            for (ASTNode* c = node->data.switch_stmt.cases; c; c = c->data.case_clause.next) {
+                if (c->data.case_clause.body) checkStmt(c->data.case_clause.body);
+            }
+            breakDepth--;
+            break;
+        }
+
         case NODE_BREAK:
             if (breakDepth == 0) {
                 fprintf(stderr, "\n╔════════════════════════════════════════════════════════════╗\n");

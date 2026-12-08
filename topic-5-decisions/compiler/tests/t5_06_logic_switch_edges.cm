@@ -1,0 +1,41 @@
+/* Expected output: 1  1  0  1  1  3  2  5  1  9  1  1  0  1 */
+/* Edge cases t5_03 does not reach: operands that are not already 0/1
+   (the MIPS bitwise trap), default placed first, a switch with no
+   matching case and no default, and constant folding of !0 && 1.
+   main's operands are all constants, so the optimizer folds them; the
+   calls at the end pass 2 and 1 through PARAMETERS, which it cannot
+   fold, so those four results come from the MIPS sne/and/or/seq code. */
+int land(int x, int y) { return x && y; }
+int lor(int x, int y) { return x || y; }
+int lnot(int x) { return !x; }
+int main() {
+    int a; int b; int c; int r;
+    a = 2; b = 1; c = 0;
+    print(a && b);          /* bitwise 2 & 1 would print 0 */
+    print(a || c);          /* 1, not 2 */
+    print(a && c);
+    print(!0 && 1);         /* folded to a constant by the optimizer */
+    print(!a == c || !b && c);  /* (!a == c) || ((!b) && c)  =  1 || 0  =  1 */
+    r = 0;
+    switch (a + 1) {        /* default first; expression evaluated once */
+        default: r = 9; break;
+        case 3: r = 3; break;
+    }
+    print(r);
+    switch (b) {            /* fall-through from case 1 into case 2 */
+        case 1: r = 1;
+        case 2: r = r + 1; break;
+        case 3: r = 100;
+    }
+    print(r);
+    r = 5;
+    switch (c) { case 7: r = 0; }   /* no match, no default: nothing runs */
+    print(r);
+    if (a > 1) if (b > 1) print(0); else print(1);   /* else binds to inner if */
+    if (c) print(0); else if (a) print(9); else print(0);
+    print(land(2, 1));      /* bitwise 2 & 1 = 0; logical = 1 */
+    print(lor(2, 1));       /* bitwise 2 | 1 = 3; logical = 1 */
+    print(lnot(2));
+    print(lnot(0));
+    return 0;
+}
