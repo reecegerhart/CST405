@@ -676,7 +676,8 @@ void formatTAC(const TACInstr* i, char* buf, size_t n) {
         case TAC_CALL:       snprintf(buf, n, "%s = CALL %s, %s",
                                       i->result, i->arg1, i->arg2); break;
         case TAC_RETURN:     if (i->arg1) snprintf(buf, n, "RETURN %s", i->arg1);
-                             else         snprintf(buf, n, "RETURN"); break;
+                             else         snprintf(buf, n, "RETURN");
+                             break;
         case TAC_LABEL:      snprintf(buf, n, "%s:", i->result); break;
         case TAC_GOTO:       snprintf(buf, n, "GOTO %s", i->arg1); break;
         case TAC_IF_FALSE:   snprintf(buf, n, "IF_FALSE %s GOTO %s", i->arg1, i->arg2); break;
@@ -910,6 +911,16 @@ static TACList copyList(const TACList* src) {
     return d;
 }
 
+/* Does any jump in the list name this label? */
+static int isJumpTarget(const TACList* list, const char* label) {
+    for (TACInstr* c = list->head; c; c = c->next) {
+        const char* t = c->op == TAC_GOTO ? c->arg1
+                      : (c->op == TAC_IF_FALSE || c->op == TAC_IF_TRUE) ? c->arg2 : NULL;
+        if (t && strcmp(t, label) == 0) return 1;
+    }
+    return 0;
+}
+
 /* -------------------------------------------------------------------------
  * One optimization pass over `in`, producing `out`.
  * Returns the number of changes made.
@@ -921,6 +932,17 @@ static TACList optimizePass(TACList* in) {
 
     for (TACInstr* c = in->head; c; c = c->next) {
 
+        /* --- 8. JUMP AND LABEL CLEANUP (Topic 5) --------------------------
+         * Decisions leave labels nothing jumps to once a branch has been
+         * simplified. Removing one matters beyond size: every label makes the
+         * optimizer forget its facts, so fewer labels means more propagation.
+         * This runs before the unreachable check so that a dead label does
+         * not end an unreachable region. */
+        if (c->op == TAC_LABEL && !isJumpTarget(in, c->result)) {
+            optStats.jumps++; changesThisPass++;
+            continue;
+        }
+
         /* --- 6. UNREACHABLE CODE ------------------------------------------
          * Everything between an unconditional GOTO and the next label can
          * never execute. */
@@ -931,6 +953,13 @@ static TACList optimizePass(TACList* in) {
                 optStats.unreachable++; changesThisPass++;
                 continue;
             }
+        }
+
+        /* A GOTO whose target is the very next line does nothing. */
+        if (c->op == TAC_GOTO && c->next && c->next->op == TAC_LABEL &&
+            strcmp(c->arg1, c->next->result) == 0) {
+            optStats.jumps++; changesThisPass++;
+            continue;
         }
 
         /* --- block boundaries: facts stop being valid --------------------- */
@@ -1083,7 +1112,7 @@ void optimizeTAC(void) {
         pass++;
         trace("  pass %d: %3d change(s), %3d instructions\n",
                pass, changesThisPass, countTAC(&work));
-    } while (changesThisPass > 0 && pass < 20);
+    } while (changesThisPass > 0 && pass < 100);
 
     optimizedList = work;
     optStats.passes = pass;
@@ -1102,6 +1131,7 @@ void optimizeTAC(void) {
     trace("  Dead code elimination         %6d\n", optStats.deadCode);
     trace("  Unreachable code removal      %6d\n", optStats.unreachable);
     trace("  Branch simplification         %6d\n", optStats.branch);
+    trace("  Jump and label cleanup        %6d\n", optStats.jumps);
     trace("  ─────────────────────────────────────────\n");
     trace("  TAC instructions   %d -> %d  (%d removed, %.1f%% smaller)\n\n",
            optStats.instructionsBefore, optStats.instructionsAfter, removed, pct);

@@ -1,0 +1,38 @@
+/* Expected output: 1  0  2  0  0  0  7  6  5  4  3  2  1  0 */
+/* Part 1: all four combinations of a and b for  if (a) if (b) X else Y,
+   with 0 printed after each call as a separator.
+     else on the INNER if (correct):  a=1,b=1 -> 1    a=1,b=0 -> 2
+                                      a=0,b=1 -> none a=0,b=0 -> none
+     else on the OUTER if (wrong) would print 2 when a=0 and nothing
+     for a=1,b=0.
+   Part 2: if nested three levels deep, all eight paths. */
+int dangle(int a, int b) {
+    if (a) if (b) print(1); else print(2);
+    print(0);
+    return 0;
+}
+int three(int x, int y, int z) {
+    if (x) {
+        if (y) {
+            if (z) return 7; else return 6;
+        } else {
+            if (z) return 5; else return 4;
+        }
+    } else {
+        if (y) {
+            if (z) return 3; else return 2;
+        } else {
+            if (z) return 1; else return 0;
+        }
+    }
+}
+int main() {
+    int i;
+    dangle(1, 1);
+    dangle(1, 0);
+    dangle(0, 1);
+    dangle(0, 0);
+    for (i = 7; i >= 0; i = i - 1)
+        print(three(i / 4, i / 2 - i / 4 * 2, i - i / 2 * 2));
+    return 0;
+}

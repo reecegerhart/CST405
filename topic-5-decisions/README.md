@@ -33,7 +33,7 @@ source (.cm) → tokens → AST → checked AST → TAC → optimized TAC → MI
                Phase 1   2        3            4        5            6
 ```
 
-The task split between the two of us is in [`Contributions.md`](Contributions.md).
+The task split between the two of us is in [`Contributions.md`](Contributions.md). See also the [AST audit](AST_Audit.md) and the [MIPS vs ARM comparison](MIPS_vs_ARM.md).
 
 ## 2. Requirements and how to build
 
@@ -109,7 +109,7 @@ A `switch` has two rules the grammar cannot express, because the parser sees one
 - **at most one `default`**
 - **no two `case` labels with the same value**
 
-Each violation prints the line, what is wrong, where the first occurrence was, and how to fix it. It also counts the error, and checking continues so one run reports every problem. `breakDepth` is raised around the clause bodies, so `break` is legal inside a `switch` and still an error outside any loop or switch. The two negative tests in `tests/errors/` show both errors:
+Each violation prints the line, what is wrong, where the first occurrence was, and how to fix it. It also counts the error, and checking continues so one run reports every problem. An `if` whose condition is built only from literals (`if (0)`, `if (2 > 1)`) gets a warning, since one branch can never run. `breakDepth` is raised around the clause bodies, so `break` is legal inside a `switch` and still an error outside any loop or switch. The two negative tests in `tests/errors/` show both errors:
 
 ```
 SEMANTIC ERROR - Duplicate case value
@@ -156,7 +156,20 @@ L2:
 
 ### Phase 5 — Optimization (`tac.c`)
 
-The optimizer needed no changes. Constant folding already handles `TAC_AND`, `TAC_OR` and `TAC_NOT`, so `print(!0 && 1)` is folded to `PRINT 1`. Constant propagation pushes a known `__swN` value into the dispatch tests, folds them, and branch simplification then turns an always-true `IF_TRUE` into a `GOTO` and drops an always-false one. In `t5_04`, `x = 2` is known, so the whole first dispatch collapses to `GOTO` the `case 2` body. In `t5_06`, every logical expression that `main` computes itself is folded to a literal `PRINT`.
+Topic 5 adds one technique, **jump and label cleanup**: a `GOTO` to the very next line is removed, and so is any label that no jump names. Decisions leave many such labels behind once a constant branch is simplified, and every label makes the optimizer forget what it knows, so removing them lets constant propagation reach further.
+
+| TAC instructions | Unoptimized | Optimized before | Optimized now |
+|---|---|---|---|
+| `t5_01_if` | 29 | 28 | 8 |
+| `t5_02_dangling_else` | 17 | 12 | 8 |
+| `t5_03_logical` | 35 | 18 | 14 |
+| `t5_04_switch` | 78 | 72 | 46 |
+| `t5_05_nested_switch` | 69 | 67 | 36 |
+| `t5_06_logic_switch_edges` | 121 | 114 | 73 |
+
+Every test program prints the same output with the old and new optimizer. These are code sizes, not executed instruction counts. The pass limit was raised from 20 to 100, because `t5_06` now takes 18 passes to reach its fixed point.
+
+Otherwise the existing techniques carry over. Constant folding already handles `TAC_AND`, `TAC_OR` and `TAC_NOT`, so `print(!0 && 1)` is folded to `PRINT 1`. Constant propagation pushes a known `__swN` value into the dispatch tests, folds them, and branch simplification then turns an always-true `IF_TRUE` into a `GOTO` and drops an always-false one. In `t5_04`, `x = 2` is known, so the whole first dispatch collapses to `GOTO` the `case 2` body. In `t5_06`, every logical expression that `main` computes itself is folded to a literal `PRINT`.
 
 ### Phase 6 — MIPS code generation (`codegen.c`)
 
@@ -212,6 +225,7 @@ MIPS:       sgt ; slt ; sne ; sne ; and ; beq $t, $zero, L0 ; ...
 | `t5_04_switch.cm` | dispatch, `default`, grouped labels, `return` inside a case | `20 0 45 30 99` |
 | `t5_05_nested_switch.cm` | nested switches; `break` in a switch inside a loop leaves only the switch | `200 7` |
 | `t5_06_logic_switch_edges.cm` (ours) | operands that are not 0/1 (the bitwise trap, through parameters so the optimizer cannot fold them), precedence of `!`/`&&`/`\|\|`, `default` first, fall-through, no match with no `default`, nested `if`/`else if` | `1 1 0 1 1 3 2 5 1 9 1 1 0 1` |
+| `t5_07_dangling_nesting.cm` (ours) | all four `a`/`b` combinations of `if (a) if (b) X else Y`, and `if` nested three deep | `1 0 2 0 0 0 7 6 5 4 3 2 1 0` |
 | `errors/e5_01_duplicate_case.cm` (ours) | duplicate `case 2` | rejected, error on line 7 |
 | `errors/e5_02_two_defaults.cm` (ours) | two `default` clauses | rejected, error on line 7 |
 

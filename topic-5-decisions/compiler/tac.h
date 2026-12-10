@@ -137,6 +137,7 @@ typedef struct {
     int deadCode;            /* Assignments removed as never read          */
     int unreachable;         /* Instructions removed as unreachable        */
     int branch;              /* Constant-condition branches simplified     */
+    int jumps;               /* Jumps to the next line and unused labels   */
 } OptStats;
 
 /* TAC OPTIMIZATION AND OUTPUT */

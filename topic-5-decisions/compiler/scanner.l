@@ -113,7 +113,7 @@
 "//".*          { /* Skip single-line comments */ }
 "/*"([^*]|\*+[^*/])*\*+"/"  { /* Skip multi-line comments */ }
 
-[ \t\n]         { }
+[ \t\r\n]       { /* \r: Windows line endings */ }
 
 .               { printf("Lexical Error: Unknown character '%c'\n", *yytext); }
 
