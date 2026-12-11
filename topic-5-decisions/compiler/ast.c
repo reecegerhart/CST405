@@ -292,7 +292,11 @@ void printAST(ASTNode* node, int level) {
     if (!node) return;
 
     /* Indent based on tree depth */
-    for (int i = 0; i < level; i++) printf("  ");
+    /* List nodes print nothing themselves, so indenting for them would push
+     * their first child too far right. */
+    if (node->type != NODE_STMT_LIST && node->type != NODE_PARAM_LIST &&
+        node->type != NODE_ARG_LIST)
+        for (int i = 0; i < level; i++) printf("  ");
 
     /* Print node based on its type */
     switch(node->type) {

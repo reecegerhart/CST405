@@ -62,6 +62,13 @@ side is the fastest way to see what the optimizer did.
 - **The assignment** — `../../docs/topic-4-loops/CST-405-Topic-4-Project-4.docx`
 - **Grammar reference** — `../../docs/C-Minus-Grammar-Reference.md`
 
+## Videos
+
+| Member | Video |
+|---|---|
+| Reece Gerhart | *[paste link]* |
+| Stylianos Regas | https://mygcuedu6961-my.sharepoint.com/:v:/g/personal/sregas_my_gcu_edu/IQBVGrUX3IFATo7DoecPiVj_AWove2ZzTBDq6cuaJ6iAxO4?e=M5e3YC |
+
 ## Requirements
 
 `flex`, `bison`, `gcc`, `make`, and [SPIM](http://spimsimulator.sourceforge.net/)
