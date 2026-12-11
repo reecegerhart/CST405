@@ -12,10 +12,6 @@
  * WHAT COMES NEXT
  *   This is the final milestone.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 6)  is yours to write.
- *   Everything else already works — it is the Topic 5 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
  * ========================================================================= */
 
 %{
@@ -42,6 +38,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "parser.tab.h"  /* Token definitions from Bison */
+int lexErrors = 0;   /* read by main() after the parse */
 %}
 
 /* Flex options to suppress warnings for unused functions */
@@ -69,6 +66,7 @@
 }
 
 [0-9]+          {
+    /* Limitation: no range check, so a literal too big for int wraps. */
     yylval.num = atoi(yytext);
     return NUM;
 }
@@ -105,9 +103,10 @@
 "//".*          { /* Skip single-line comments */ }
 "/*"([^*]|\*+[^*/])*\*+"/"  { /* Skip multi-line comments */ }
 
-[ \t\n]         { }
+[ \t\r\n]       { /* \r: Windows line endings */ }
 
-.               { printf("Lexical Error: Unknown character '%c'\n", *yytext); }
+.               { printf("Lexical Error at line %d: unknown character '%c'\n", yylineno, *yytext);
+                  lexErrors++; /* main() refuses to continue */ }
 
 %%
 

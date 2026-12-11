@@ -11,10 +11,6 @@
  * WHAT COMES NEXT
  *   This is the final milestone.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 6)  is yours to write.
- *   Everything else already works — it is the Topic 5 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
  * ========================================================================= */
 
 #ifndef TAC_H
@@ -139,7 +135,10 @@ typedef struct {
     int deadCode;            /* Assignments removed as never read          */
     int unreachable;         /* Instructions removed as unreachable        */
     int branch;              /* Constant-condition branches simplified     */
+    int jumps;               /* Jumps to the next line and unused labels   */
 } OptStats;
+
+extern int optimizeEnabled;   /* cleared by -O0 */
 
 /* TAC OPTIMIZATION AND OUTPUT */
 void printTAC(void);                        /* Display unoptimized listing        */

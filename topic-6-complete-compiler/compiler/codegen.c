@@ -12,10 +12,6 @@
  * WHAT COMES NEXT
  *   This is the final milestone.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 6)  is yours to write.
- *   Everything else already works — it is the Topic 5 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
  * ========================================================================= */
 
 /* ============================================================================
@@ -128,6 +124,10 @@ static int isTemp(const char* s) {
  * Literals and scratch values have no home, so evicting them is free.
  * ========================================================================*/
 
+/* Registers touched after this timestamp belong to the instruction being
+ * generated, so they must not be evicted while it is still using them. */
+static int pinFloor = 0;
+
 static void emitStoreHome(int reg, const char* name);
 static void emitLoadHome(int reg, const char* name);
 
@@ -159,11 +159,12 @@ static int findVarReg(const char* name) {
  * to lose.  A real compiler would use liveness information here; LRU is a
  * good approximation and is easy to reason about in class. */
 static int selectVictimReg(void) {
-    int victim = 0, oldest = regAlloc.regs[0].lastUsed;
-    for (int i = 1; i < NUM_TEMP_REGS; i++) {
+    int victim = -1, oldest = 0;
+    for (int i = 0; i < NUM_TEMP_REGS; i++) {
+        if (regAlloc.regs[i].lastUsed > pinFloor) continue;
         /* Values with no memory home are the cheapest to discard */
         if (!regAlloc.regs[i].hasHome && regAlloc.regs[i].inUse) return i;
-        if (regAlloc.regs[i].lastUsed < oldest) {
+        if (victim == -1 || regAlloc.regs[i].lastUsed < oldest) {
             oldest = regAlloc.regs[i].lastUsed;
             victim = i;
         }
@@ -485,6 +486,7 @@ void generateMIPSFromTAC(const char* filename) {
         emitPrologue(currentFunc, frameSize);
 
         for (TACInstr* i = c->next; i && i->op != TAC_FUNC_END; i = i->next) {
+            pinFloor = regAlloc.timestamp;
             switch (i->op) {
 
             /* ---------- storage declarations: no code, just a comment ----- */
@@ -541,6 +543,7 @@ void generateMIPSFromTAC(const char* filename) {
              * C-style semantics: any non-zero value is true, and the result
              * is exactly 0 or 1.  `and`/`or` are BITWISE on MIPS, so each
              * operand is first normalized to 0/1 with `sne x, $zero`.      */
+            /* Limitation: no short-circuit; both operands are already computed. */
             case TAC_AND: case TAC_OR: {
                 int a  = operandReg(i->arg1);
                 int b  = operandReg(i->arg2);
@@ -621,6 +624,7 @@ void generateMIPSFromTAC(const char* filename) {
 
             case TAC_CALL: {
                 int n = atoi(i->arg2 ? i->arg2 : "0");
+                /* Limitation: only $a0-$a3; arguments are never passed on the stack. */
                 if (n > MAX_ARGS) {
                     fprintf(stderr, "codegen: call to '%s' passes %d arguments; "
                                     "this compiler supports at most %d ($a0-$a3).\n",
@@ -667,6 +671,7 @@ void generateMIPSFromTAC(const char* filename) {
                 break;
 
             /* ---------- arrays -------------------------------------------- */
+            /* Limitation: no bounds check on array loads or stores. */
             case TAC_ARRAY_LOAD: {                /* result = arr[index] */
                 int addr = elementAddrReg(i->arg1, i->arg2);
                 int d    = defReg(i->result);

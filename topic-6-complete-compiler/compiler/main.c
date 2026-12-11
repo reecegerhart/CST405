@@ -11,10 +11,6 @@
  * WHAT COMES NEXT
  *   This is the final milestone.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 6)  is yours to write.
- *   Everything else already works — it is the Topic 5 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
  * ========================================================================= */
 
 /* ============================================================================
@@ -34,7 +30,7 @@
  * the work of fixing it.
  *
  * USAGE
- *   ./minicompiler <input.c> <output.s> [-q]
+ *   ./minicompiler <input.c> <output.s> [-q] [-O0]
  *
  *   -q   quiet: print only errors and the final summary.  Use this once the
  *        trace stops being useful and you just want the assembly.
@@ -55,6 +51,8 @@
 extern int yyparse(void);
 extern FILE* yyin;
 extern ASTNode* root;
+
+extern int lexErrors;
 
 int quiet = 0;   /* Set by -q; consulted by the banner helpers below */
 
@@ -97,12 +95,15 @@ static void deriveTacNames(const char* out, char* tac, char* opt) {
 
 int main(int argc, char* argv[]) {
     if (argc < 3) {
-        printf("Usage: %s <input.c> <output.s> [-q]\n", argv[0]);
+        printf("Usage: %s <input.c> <output.s> [-q] [-O0]\n", argv[0]);
         printf("Example: ./minicompiler test.c test.s\n");
         return 1;
     }
     for (int i = 3; i < argc; i++)
+    {
         if (strcmp(argv[i], "-q") == 0) quiet = 1;
+        if (strcmp(argv[i], "-O0") == 0) optimizeEnabled = 0;   /* baseline */
+    }
 
     yyin = fopen(argv[1], "r");
     if (!yyin) {
@@ -128,6 +129,12 @@ int main(int argc, char* argv[]) {
     beginPhase(0);
     int parseFailed = yyparse();
     endPhase(0);
+
+    if (lexErrors) {
+        printf("\n✗ Compilation stopped: %d lexical error(s).\n", lexErrors);
+        fclose(yyin);
+        return 1;
+    }
 
     if (parseFailed != 0 || root == NULL) {
         printf("\n✗ Compilation stopped: the program is not syntactically valid.\n");

@@ -1,0 +1,14 @@
+/* Expected output: 150  1275 */
+/* Straight-line benchmark: no loops or calls, plenty of foldable work. */
+int main() {
+    int a; int b; int c; int d; int e;
+    a = 2 * 3 + 4;
+    b = a * 1 + 0;
+    c = b + a * 2;
+    d = c * 5;
+    e = d + (10 - 10) * c;
+    print(e);
+    a = 100 / 4; b = a * 2; c = b + a; d = c * 17;
+    print(d);
+    return 0;
+}

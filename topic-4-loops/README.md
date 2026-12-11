@@ -62,7 +62,16 @@ side is the fastest way to see what the optimizer did.
 - **The assignment** — `../../docs/topic-4-loops/CST-405-Topic-4-Project-4.docx`
 - **Grammar reference** — `../../docs/C-Minus-Grammar-Reference.md`
 
-## Videos
+## Team contributions
+
+| Member | Files and responsibilities |
+|---|---|
+| **Reece Gerhart** | `scanner.l` and `parser.y` (`while`, `break`); `ast.c` (`createWhile`, `createBreak`, tree printing); `semantic.c` (`break` depth and `while` checking) |
+| **Stylianos Regas** | `for` and the six relational operators through the front end; `ast.h` (loop interface); `tac.c` (labels, loop lowering, `break`, branch simplification); `codegen.c` (comparisons, jumps and branches); back-end test harness and `t4_07_for_edge` |
+
+The full task breakdown is in [`Contributions.md`](Contributions.md).
+
+Each member also recorded an individual video that explains the code, outlines their assigned tasks, and demonstrates the compiler running.
 
 | Member | Video |
 |---|---|

@@ -12,10 +12,6 @@
  * WHAT COMES NEXT
  *   This is the final milestone.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 6)  is yours to write.
- *   Everything else already works — it is the Topic 5 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
  * ========================================================================= */
 
 /* SEMANTIC ANALYSIS IMPLEMENTATION - WITH FUNCTION SUPPORT
@@ -142,6 +138,34 @@ static void printSemanticScopes() {
  * shapes the back end could not tell them apart, so the language reserves
  * that namespace.  Reporting it here — in the semantic analyzer, with a line
  * number — is far kinder than a mysterious wrong answer at run time. */
+/* Can this expression be worked out at compile time?  Returns 1 and stores
+ * the result in *out when it is built only from literals. */
+static int constantValue(const ASTNode* e, int* out) {
+    int a, b = 0;
+    if (!e) return 0;
+    if (e->type == NODE_NUM) { *out = e->data.num; return 1; }
+    if (e->type != NODE_BINOP) return 0;
+    if (!constantValue(e->data.binop.left, &a)) return 0;
+    if (e->data.binop.right && !constantValue(e->data.binop.right, &b)) return 0;
+    switch (e->data.binop.op) {
+        case '+': *out = a + b;  return 1;
+        case '-': *out = a - b;  return 1;
+        case '*': *out = a * b;  return 1;
+        case '/': if (b == 0) return 0; *out = a / b; return 1;
+        case '<': *out = a < b;  return 1;
+        case '>': *out = a > b;  return 1;
+        case 'l': *out = a <= b; return 1;
+        case 'g': *out = a >= b; return 1;
+        case 'e': *out = a == b; return 1;
+        case 'n': *out = a != b; return 1;
+        case '&': *out = a && b; return 1;
+        case '|': *out = a || b; return 1;
+        case '!': *out = !a;     return 1;
+        case 'u': *out = -a;     return 1;
+        default:  return 0;
+    }
+}
+
 static int isReservedName(const char* name) {
     if (!name || !name[0]) return 0;
     if (strncmp(name, "__sw", 4) == 0) return 1;          /* switch temporaries */
@@ -550,6 +574,17 @@ static void checkStmt(ASTNode* node) {
 
             /* Check condition expression for undeclared variables */
             checkExpr(node->data.if_stmt.condition);
+            {
+                int value;
+                if (constantValue(node->data.if_stmt.condition, &value)) {
+                    fprintf(stderr, "Warning at line %d: If condition is always %s (%s)\n",
+                            node->lineno, value ? "true" : "false",
+                            !value ? "then-branch never runs" :
+                            node->data.if_stmt.else_stmt ? "else-branch never runs"
+                                                         : "the if is unnecessary");
+                    semInfo.warningCount++;
+                }
+            }
 
             /* Warn about constant conditions — always-true/always-false */
             if (node->data.if_stmt.condition &&

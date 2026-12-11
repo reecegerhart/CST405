@@ -12,10 +12,6 @@
  * WHAT COMES NEXT
  *   This is the final milestone.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 6)  is yours to write.
- *   Everything else already works — it is the Topic 5 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
  * ========================================================================= */
 
 #include <stdio.h>
@@ -73,8 +69,16 @@ char* allocTemp() {
     return temp;
 }
 
+/* Is this exactly a compiler temporary (t0, t1, ...)?  A first-letter test is
+ * not enough: `total` and `t1x` are ordinary user variables. */
+static int isTempName(const char* s) {
+    if (!s || s[0] != 't' || !s[1]) return 0;
+    for (int i = 1; s[i]; i++) if (s[i] < '0' || s[i] > '9') return 0;
+    return 1;
+}
+
 void freeTemp(char* temp) {
-    if (!temp || temp[0] != 't') return;
+    if (!isTempName(temp)) return;
 
     int tempNum = atoi(temp + 1);
     if (!tempAlloc.allocated[tempNum]) return;
@@ -154,9 +158,64 @@ static void popBreakLabel(void) {
     if (breakLabelTop > 0) breakLabelTop--;
 }
 
+/* SCOPES.  A function's frame is one flat table of names, so a declaration
+ * that reuses a visible name is given a unique TAC name such as x.1.  The dot
+ * cannot appear in a source identifier, so it cannot collide. */
+#define MAX_VISIBLE_NAMES 512
+static struct { const char* source; char* tacName; int depth; } visible[MAX_VISIBLE_NAMES];
+static int visibleCount = 0;
+static int scopeDepth = 0;     /* 0 = global */
+static int shadowSerial = 0;
+
+/* The TAC name a source name refers to right now (innermost first). */
+static char* tacNameOf(char* source) {
+    for (int i = visibleCount - 1; i >= 0; i--)
+        if (strcmp(visible[i].source, source) == 0) return visible[i].tacName;
+    return source;
+}
+
+/* Bring a declared name into scope and return its TAC name. */
+static char* declareName(char* source) {
+    char* name = source;
+    for (int i = 0; i < visibleCount; i++) {
+        if (strcmp(visible[i].source, source) == 0) {
+            name = malloc(strlen(source) + 16);
+            sprintf(name, "%s.%d", source, ++shadowSerial);
+            break;
+        }
+    }
+    if (visibleCount >= MAX_VISIBLE_NAMES) {
+        fprintf(stderr, "ERROR: more than %d names in scope\n", MAX_VISIBLE_NAMES);
+        exit(1);
+    }
+    visible[visibleCount].source  = source;
+    visible[visibleCount].tacName = name;
+    visible[visibleCount].depth   = scopeDepth;
+    visibleCount++;
+    return name;
+}
+
+static void closeScope(void) {
+    while (visibleCount > 0 && visible[visibleCount - 1].depth == scopeDepth) visibleCount--;
+    scopeDepth--;
+}
+
 /* Forward declarations */
 static void generateTACStmt(ASTNode* node);
 static int generateArgTAC(ASTNode* arg);
+
+/* Temporaries named by ARGs that their CALL has not consumed yet.  They must
+ * stay allocated until then, and be released after it. */
+static char* heldArgs[MAX_TEMPS * 2];
+static int heldCount = 0;
+
+static void holdArg(char* name) {
+    if (heldCount >= MAX_TEMPS * 2) {
+        fprintf(stderr, "ERROR: too many pending call arguments\n");
+        exit(1);
+    }
+    heldArgs[heldCount++] = name;
+}
 
 /* Recursively generate TAC for function call arguments, returns count */
 static int generateArgTAC(ASTNode* arg) {
@@ -171,6 +230,7 @@ static int generateArgTAC(ASTNode* arg) {
             // Process this argument
             char* argTemp = generateTACExpr(arg->data.arg_list.expr);
             appendTAC(createTAC(TAC_ARG, argTemp, NULL, NULL));
+            holdArg(argTemp);
             // Process remaining arguments
             return 1 + generateArgTAC(arg->data.arg_list.next);
         }
@@ -178,6 +238,7 @@ static int generateArgTAC(ASTNode* arg) {
         // Single argument
         char* argTemp = generateTACExpr(arg);
         appendTAC(createTAC(TAC_ARG, argTemp, NULL, NULL));
+        holdArg(argTemp);
         return 1;
     }
 }
@@ -195,7 +256,7 @@ char* generateTACExpr(ASTNode* node) {
         }
 
         case NODE_VAR:
-            return strdup(node->data.name);
+            return strdup(tacNameOf(node->data.name));
 
         case NODE_BINOP: {
             char* left = generateTACExpr(node->data.binop.left);
@@ -246,6 +307,7 @@ char* generateTACExpr(ASTNode* node) {
             char argCountStr[10];
             sprintf(argCountStr, "%d", argCount);
             appendTAC(createTAC(TAC_CALL, node->data.func_call.name, argCountStr, result));
+            for (int i = 0; i < argCount && heldCount > 0; i++) freeTemp(heldArgs[--heldCount]);
 
             return result;
         }
@@ -258,7 +320,7 @@ char* generateTACExpr(ASTNode* node) {
             char* resultTemp = allocTemp();
 
             /* Generate TAC_ARRAY_LOAD: result = array[index] */
-            appendTAC(createTAC(TAC_ARRAY_LOAD, node->data.array_index.name, indexTemp, resultTemp));
+            appendTAC(createTAC(TAC_ARRAY_LOAD, tacNameOf(node->data.array_index.name), indexTemp, resultTemp));
 
             freeTemp(indexTemp);
             return resultTemp;
@@ -287,7 +349,7 @@ static void generateTACStmt(ASTNode* node) {
 
     switch(node->type) {
         case NODE_DECL:
-            appendTAC(createTAC(TAC_DECL, node->data.decl.varType, NULL, node->data.decl.name));
+            appendTAC(createTAC(TAC_DECL, node->data.decl.varType, NULL, declareName(node->data.decl.name)));
             break;
 
         case NODE_ASSIGN: {
@@ -299,12 +361,12 @@ static void generateTACStmt(ASTNode* node) {
                 char* indexTemp = generateTACExpr(arrayIndex->data.array_index.index);
 
                 /* Generate TAC_ARRAY_STORE: array[index] = value */
-                appendTAC(createTAC(TAC_ARRAY_STORE, arrayIndex->data.array_index.name, indexTemp, expr));
+                appendTAC(createTAC(TAC_ARRAY_STORE, tacNameOf(arrayIndex->data.array_index.name), indexTemp, expr));
 
                 freeTemp(indexTemp);
             } else {
                 /* Regular assignment */
-                appendTAC(createTAC(TAC_ASSIGN, expr, NULL, node->data.assign.var));
+                appendTAC(createTAC(TAC_ASSIGN, expr, NULL, tacNameOf(node->data.assign.var)));
             }
             freeTemp(expr);
             break;
@@ -445,12 +507,14 @@ static void generateTACStmt(ASTNode* node) {
         }
 
         case NODE_BLOCK:
+            scopeDepth++;
             generateTACStmtList(node->data.block.stmt_list);
+            closeScope();
             break;
 
         case NODE_FUNC_CALL:
             /* Function call as statement (result discarded) */
-            generateTACExpr(node);
+            freeTemp(generateTACExpr(node));
             break;
 
 
@@ -465,7 +529,7 @@ static void generateTACStmt(ASTNode* node) {
             if (!node->data.array_decl.isParam) {
                 char sizeStr[20];
                 sprintf(sizeStr, "%d", node->data.array_decl.size);
-                appendTAC(createTAC(TAC_ARRAY_DECL, sizeStr, NULL, node->data.array_decl.name));
+                appendTAC(createTAC(TAC_ARRAY_DECL, sizeStr, NULL, declareName(node->data.array_decl.name)));
             } else {
                 /* Array parameter: the slot holds a base ADDRESS, not the
                  * elements.  "int[]" tells the code generator to treat it as
@@ -631,9 +695,9 @@ static void generateParamTAC(ASTNode* param) {
     if (!param) return;
 
     if (param->type == NODE_PARAM) {
-        appendTAC(createTAC(TAC_PARAM, "int", NULL, param->data.param.name));
+        appendTAC(createTAC(TAC_PARAM, "int", NULL, declareName(param->data.param.name)));
     } else if (param->type == NODE_ARRAY_DECL && param->data.array_decl.isParam) {
-        appendTAC(createTAC(TAC_PARAM, "int[]", NULL, param->data.array_decl.name));
+        appendTAC(createTAC(TAC_PARAM, "int[]", NULL, declareName(param->data.array_decl.name)));
     } else if (param->type == NODE_PARAM_LIST) {
         // Recursively process nested param lists
         generateParamTAC(param->data.param_list.param);
@@ -648,11 +712,15 @@ static void generateTACFuncDef(ASTNode* node) {
     /* Function begin marker */
     appendTAC(createTAC(TAC_FUNC_BEGIN, NULL, NULL, node->data.func_def.name));
 
+    scopeDepth++;              /* parameters and body */
+
     /* Generate parameter declarations */
     generateParamTAC(node->data.func_def.params);
 
     /* Generate function body */
     generateTACStmt(node->data.func_def.body);
+
+    closeScope();
 
     /* Function end marker */
     appendTAC(createTAC(TAC_FUNC_END, NULL, NULL, node->data.func_def.name));
@@ -733,7 +801,8 @@ void formatTAC(const TACInstr* i, char* buf, size_t n) {
         case TAC_CALL:       snprintf(buf, n, "%s = CALL %s, %s",
                                       i->result, i->arg1, i->arg2); break;
         case TAC_RETURN:     if (i->arg1) snprintf(buf, n, "RETURN %s", i->arg1);
-                             else         snprintf(buf, n, "RETURN"); break;
+                             else         snprintf(buf, n, "RETURN");
+                             break;
         case TAC_LABEL:      snprintf(buf, n, "%s:", i->result); break;
         case TAC_GOTO:       snprintf(buf, n, "GOTO %s", i->arg1); break;
         case TAC_IF_FALSE:   snprintf(buf, n, "IF_FALSE %s GOTO %s", i->arg1, i->arg2); break;
@@ -865,9 +934,7 @@ static void dropFactsAbout(const char* name) {
  * compiler temporaries survive it. */
 static void dropNonTempFacts(void) {
     for (int i = 0; i < factCount; i++) {
-        const char* n = facts[i].name;
-        int temp = (n[0] == 't' && n[1] >= '0' && n[1] <= '9');
-        if (!temp) { facts[i] = facts[--factCount]; i--; }
+        if (!isTempName(facts[i].name)) { facts[i] = facts[--factCount]; i--; }
     }
 }
 
@@ -967,6 +1034,16 @@ static TACList copyList(const TACList* src) {
     return d;
 }
 
+/* Does any jump in the list name this label? */
+static int isJumpTarget(const TACList* list, const char* label) {
+    for (TACInstr* c = list->head; c; c = c->next) {
+        const char* t = c->op == TAC_GOTO ? c->arg1
+                      : (c->op == TAC_IF_FALSE || c->op == TAC_IF_TRUE) ? c->arg2 : NULL;
+        if (t && strcmp(t, label) == 0) return 1;
+    }
+    return 0;
+}
+
 /* -------------------------------------------------------------------------
  * One optimization pass over `in`, producing `out`.
  * Returns the number of changes made.
@@ -978,6 +1055,17 @@ static TACList optimizePass(TACList* in) {
 
     for (TACInstr* c = in->head; c; c = c->next) {
 
+        /* --- 8. JUMP AND LABEL CLEANUP --------------------------
+         * Decisions leave labels nothing jumps to once a branch has been
+         * simplified. Removing one matters beyond size: every label makes the
+         * optimizer forget its facts, so fewer labels means more propagation.
+         * This runs before the unreachable check so that a dead label does
+         * not end an unreachable region. */
+        if (c->op == TAC_LABEL && !isJumpTarget(in, c->result)) {
+            optStats.jumps++; changesThisPass++;
+            continue;
+        }
+
         /* --- 6. UNREACHABLE CODE ------------------------------------------
          * Everything between an unconditional GOTO and the next label can
          * never execute. */
@@ -988,6 +1076,13 @@ static TACList optimizePass(TACList* in) {
                 optStats.unreachable++; changesThisPass++;
                 continue;
             }
+        }
+
+        /* A GOTO whose target is the very next line does nothing. */
+        if (c->op == TAC_GOTO && c->next && c->next->op == TAC_LABEL &&
+            strcmp(c->arg1, c->next->result) == 0) {
+            optStats.jumps++; changesThisPass++;
+            continue;
         }
 
         /* --- block boundaries: facts stop being valid --------------------- */
@@ -1008,7 +1103,9 @@ static TACList optimizePass(TACList* in) {
         if (isRead1 && a1 && !isConstantNumber(a1)) {
             const char* k = lookupFact(a1, 1);
             if (k) { a1 = (char*)k; optStats.constProp++; changesThisPass++; }
-            else {
+            else if (c->op != TAC_ARG) {
+                /* An ARG is not read until its CALL, by which time a nested
+                 * call in a later argument may have reused the copy's source. */
                 const char* cp = lookupFact(a1, 0);
                 if (cp) { a1 = (char*)cp; optStats.copyProp++; changesThisPass++; }
             }
@@ -1097,7 +1194,7 @@ static TACList optimizePass(TACList* in) {
          * observed by code this simple analysis cannot see. */
         if (emit->op == TAC_ASSIGN || (mnemonicIsPure(emit->op))) {
             const char* d = emit->result;
-            if (d && d[0] == 't' && d[1] >= '0' && d[1] <= '9' && !isReadLater(c->next, d)) {
+            if (isTempName(d) && !isReadLater(c->next, d)) {
                 optStats.deadCode++; changesThisPass++;
                 continue;
             }
@@ -1125,6 +1222,8 @@ static TACList optimizePass(TACList* in) {
     return out;
 }
 
+int optimizeEnabled = 1;
+
 void optimizeTAC(void) {
     memset(&optStats, 0, sizeof optStats);
     optStats.instructionsBefore = countTAC(&tacList);
@@ -1133,14 +1232,14 @@ void optimizeTAC(void) {
 
     int pass = 0;
     trace("Running optimization passes until no further change:\n");
-    do {
+    if (optimizeEnabled) do {
         changesThisPass = 0;
         TACList next = optimizePass(&work);
         work = next;
         pass++;
         trace("  pass %d: %3d change(s), %3d instructions\n",
                pass, changesThisPass, countTAC(&work));
-    } while (changesThisPass > 0 && pass < 20);
+    } while (changesThisPass > 0 && pass < 100);
 
     optimizedList = work;
     optStats.passes = pass;
@@ -1159,6 +1258,7 @@ void optimizeTAC(void) {
     trace("  Dead code elimination         %6d\n", optStats.deadCode);
     trace("  Unreachable code removal      %6d\n", optStats.unreachable);
     trace("  Branch simplification         %6d\n", optStats.branch);
+    trace("  Jump and label cleanup        %6d\n", optStats.jumps);
     trace("  ─────────────────────────────────────────\n");
     trace("  TAC instructions   %d -> %d  (%d removed, %.1f%% smaller)\n\n",
            optStats.instructionsBefore, optStats.instructionsAfter, removed, pct);

@@ -66,4 +66,11 @@ clean:
 	rm -f $(TARGET) $(OBJS) lex.yy.c parser.tab.c parser.tab.h parser.output
 	rm -f tests/*.s tests/*.tac *.s *.tac
 
-.PHONY: all clean test
+# Regression run with pass/fail checking, and the performance measurements.
+check: $(TARGET)
+	python3 tests/run_tests.py
+
+bench: $(TARGET)
+	python3 bench/measure.py
+
+.PHONY: all clean test check bench
