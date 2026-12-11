@@ -144,6 +144,7 @@ typedef struct {
 /* TAC OPTIMIZATION AND OUTPUT */
 void printTAC(void);                        /* Display unoptimized listing        */
 void optimizeTAC(void);                     /* Run optimization to a fixed point  */
+void skipOptimization(void);                /* -O0: pass TAC through unchanged    */
 void printOptimizedTAC(void);               /* Display optimized listing          */
 TACList* getOptimizedTAC(void);             /* The list the back end consumes     */
 TACList* getUnoptimizedTAC(void);           /* The list before optimization       */

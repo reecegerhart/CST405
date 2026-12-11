@@ -38,6 +38,7 @@
  *
  *   -q   quiet: print only errors and the final summary.  Use this once the
  *        trace stops being useful and you just want the assembly.
+ *   -O0  disable the optimizer (for comparing optimized vs unoptimized runs)
  *
  * SIDE OUTPUTS (named after <output.s>)
  *   output.tac            the intermediate code before optimization
@@ -57,6 +58,7 @@ extern FILE* yyin;
 extern ASTNode* root;
 
 int quiet = 0;   /* Set by -q; consulted by the banner helpers below */
+int optimize = 1; /* Cleared by -O0: skip the optimizer (for timing comparisons) */
 
 /* --------------------------------------------------------------------------
  * Phase timing.  Topic 4 asks you to quantify what optimization buys; Topic 6
@@ -97,12 +99,13 @@ static void deriveTacNames(const char* out, char* tac, char* opt) {
 
 int main(int argc, char* argv[]) {
     if (argc < 3) {
-        printf("Usage: %s <input.c> <output.s> [-q]\n", argv[0]);
+        printf("Usage: %s <input.c> <output.s> [-q] [-O0]\n", argv[0]);
         printf("Example: ./minicompiler test.c test.s\n");
         return 1;
     }
     for (int i = 3; i < argc; i++)
         if (strcmp(argv[i], "-q") == 0) quiet = 1;
+        else if (strcmp(argv[i], "-O0") == 0) optimize = 0;
 
     yyin = fopen(argv[1], "r");
     if (!yyin) {
@@ -178,7 +181,8 @@ int main(int argc, char* argv[]) {
 
     /* ---------------- PHASE 5: optimization ------------------------------- */
     beginPhase(4);
-    optimizeTAC();
+    if (optimize) optimizeTAC();
+    else          skipOptimization();
     if (!quiet) printOptimizedTAC();
     saveOptimizedTACToFile(optTacFile);
     endPhase(4);

@@ -1163,3 +1163,15 @@ void optimizeTAC(void) {
     trace("  TAC instructions   %d -> %d  (%d removed, %.1f%% smaller)\n\n",
            optStats.instructionsBefore, optStats.instructionsAfter, removed, pct);
 }
+
+/* -O0: no optimization.  The back end reads optimizedList, so hand it an
+ * untouched copy of the original TAC.  Statistics are zeroed except the
+ * instruction counts, which stay equal so the report reads "N -> N". */
+void skipOptimization(void) {
+    memset(&optStats, 0, sizeof optStats);
+    optStats.instructionsBefore = countTAC(&tacList);
+    optimizedList = copyList(&tacList);
+    optStats.passes = 0;
+    optStats.instructionsAfter = optStats.instructionsBefore;
+    trace("Optimization disabled (-O0): TAC passed to code generation unchanged.\n\n");
+}
