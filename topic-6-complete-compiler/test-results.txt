@@ -1,0 +1,92 @@
+Topic 6 regression run (make check)
+PASS tests/t2_01_basics.cm optimized: 5 10 18
+PASS tests/t2_01_basics.cm -O0: 5 10 18
+PASS tests/t2_02_chained.cm optimized: 6 21
+PASS tests/t2_02_chained.cm -O0: 6 21
+PASS tests/t2_03_comments.cm optimized: 42
+PASS tests/t2_03_comments.cm -O0: 42
+PASS tests/t3_01_arithmetic.cm optimized: 14 20 9 3 -20 7
+PASS tests/t3_01_arithmetic.cm -O0: 14 20 9 3 -20 7
+PASS tests/t3_02_globals.cm optimized: 5 12 17
+PASS tests/t3_02_globals.cm -O0: 5 12 17
+PASS tests/t3_03_arrays.cm optimized: 30 100 60
+PASS tests/t3_03_arrays.cm -O0: 30 100 60
+PASS tests/t3_04_functions.cm optimized: 6 5 7 8
+PASS tests/t3_04_functions.cm -O0: 6 5 7 8
+PASS tests/t3_05_scope.cm optimized: 1 2 1
+PASS tests/t3_05_scope.cm -O0: 1 2 1
+PASS tests/t3_06_fact_chain.cm optimized: 120 30
+PASS tests/t3_06_fact_chain.cm -O0: 120 30
+PASS tests/t3_07_shadowing.cm optimized: 2 20 3 2 1 10 4 8 7 5 6
+PASS tests/t3_07_shadowing.cm -O0: 2 20 3 2 1 10 4 8 7 5 6
+PASS tests/t3_08_temp_names.cm optimized: 51 2
+PASS tests/t3_08_temp_names.cm -O0: 51 2
+PASS tests/t3_09_register_pressure.cm optimized: 102 203 90 13
+PASS tests/t3_09_register_pressure.cm -O0: 102 203 90 13
+PASS tests/t3_10_returns.cm optimized: 6 5 8 40
+PASS tests/t3_10_returns.cm -O0: 6 5 8 40
+PASS tests/t3_11_calling_convention.cm optimized: 7 1234 2468 8 3 4 10 9 8 77 66 2 14 -28 75
+PASS tests/t3_11_calling_convention.cm -O0: 7 1234 2468 8 3 4 10 9 8 77 66 2 14 -28 75
+PASS tests/t4_01_while.cm optimized: 55 10
+PASS tests/t4_01_while.cm -O0: 55 10
+PASS tests/t4_02_for.cm optimized: 30 120
+PASS tests/t4_02_for.cm -O0: 30 120
+PASS tests/t4_03_break.cm optimized: 21 4
+PASS tests/t4_03_break.cm -O0: 21 4
+PASS tests/t4_04_nested.cm optimized: 225 9
+PASS tests/t4_04_nested.cm -O0: 225 9
+PASS tests/t4_05_relational.cm optimized: 1 0 1 0 1 0
+PASS tests/t4_05_relational.cm -O0: 1 0 1 0 1 0
+PASS tests/t4_06_optimize.cm optimized: 10
+PASS tests/t4_06_optimize.cm -O0: 10
+PASS tests/t4_07_for_edge.cm optimized: 0 0 40 15 10 1 0 1 90 6 77
+PASS tests/t4_07_for_edge.cm -O0: 0 0 40 15 10 1 0 1 90 6 77
+PASS tests/t4_08_benchmark.cm optimized: 505500
+PASS tests/t4_08_benchmark.cm -O0: 505500
+PASS tests/t5_01_if.cm optimized: 1 20 99
+PASS tests/t5_01_if.cm -O0: 1 20 99
+PASS tests/t5_02_dangling_else.cm optimized: 2
+PASS tests/t5_02_dangling_else.cm -O0: 2
+PASS tests/t5_03_logical.cm optimized: 1 0 1 1 0 1 111
+PASS tests/t5_03_logical.cm -O0: 1 0 1 1 0 1 111
+PASS tests/t5_04_switch.cm optimized: 20 0 45 30 99
+PASS tests/t5_04_switch.cm -O0: 20 0 45 30 99
+PASS tests/t5_05_nested_switch.cm optimized: 200 7
+PASS tests/t5_05_nested_switch.cm -O0: 200 7
+PASS tests/t5_06_logic_switch_edges.cm optimized: 1 1 0 1 1 3 2 5 1 9 1 1 0 1
+PASS tests/t5_06_logic_switch_edges.cm -O0: 1 1 0 1 1 3 2 5 1 9 1 1 0 1
+PASS tests/t5_07_dangling_nesting.cm optimized: 1 0 2 0 0 0 7 6 5 4 3 2 1 0
+PASS tests/t5_07_dangling_nesting.cm -O0: 1 0 2 0 0 0 7 6 5 4 3 2 1 0
+PASS tests/t5_08_pick.cm optimized: 5
+PASS tests/t5_08_pick.cm -O0: 5
+PASS tests/t6_06_everything.cm optimized: 120 55 30 1 45 60
+PASS tests/t6_06_everything.cm -O0: 120 55 30 1 45 60
+PASS tests/t6_07_benchmark.cm optimized: 30300
+PASS tests/t6_07_benchmark.cm -O0: 30300
+PASS tests/errors/e5_01_duplicate_case.cm rejected: semantic errors listed above.
+PASS tests/errors/e5_02_two_defaults.cm rejected: semantic errors listed above.
+PASS tests/errors/t2_04_errors_undeclared.cm rejected: semantic errors listed above.
+PASS tests/errors/t2_05_errors_syntax.cm rejected: Fix the errors listed above and compile again.
+PASS tests/errors/t3_e1_undefined_function.cm rejected: semantic errors listed above.
+PASS tests/errors/t3_e2_wrong_arg_count.cm rejected: semantic errors listed above.
+PASS tests/errors/t3_e3_array_size_zero.cm rejected: semantic errors listed above.
+PASS tests/errors/t3_e4_undeclared_array.cm rejected: semantic errors listed above.
+PASS tests/errors/t3_e5_duplicates.cm rejected: semantic errors listed above.
+PASS tests/errors/t3_e6_too_many_args.cm rejected: codegen: call to 'five' passes 5 arguments; this compiler supports at most 4 ($a0-$a3).
+PASS tests/errors/t3_e7_too_many_params.cm rejected: codegen: function 'five' declares more than 4 parameters; this compiler passes arguments in $a0-$a3 only.
+PASS tests/errors/t6_e1_lexical_bad_char.cm rejected: Lexical Error at line 4: unknown character '@'
+
+0 failure(s)
+
+Topic 1 lexer tests (make check in topic-1-lexical-analysis/lexer)
+PASS  tests/01_all_tokens.cm  (0 errors, exit 0)
+PASS  tests/02_longest_match.cm  (0 errors, exit 0)
+PASS  tests/03_keywords_vs_ids.cm  (0 errors, exit 0)
+PASS  tests/04_comments.cm  (0 errors, exit 0)
+PASS  tests/05_lexical_errors.cm  (4 errors, exit 1)
+PASS  tests/06_unterminated_comment.cm  (1 errors, exit 1)
+PASS  tests/07_symbol_table.cm  (0 errors, exit 0)
+PASS  tests/08_error_kinds.cm  (7 errors, exit 1)
+PASS  tests/09_positions.cm  (2 errors, exit 1)
+PASS  tests/10_valid_program.cm  (0 errors, exit 0)
+PASS  tests/11_unterminated_stars.cm  (1 errors, exit 1)

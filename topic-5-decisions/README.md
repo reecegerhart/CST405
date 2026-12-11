@@ -233,12 +233,21 @@ MIPS:       sgt ; slt ; sne ; sne ; and ; beq $t, $zero, L0 ; ...
 
 > **[Fill in before submitting.]** List each piece of instructor feedback from Project 4 and the change that addressed it.
 
-## 9. Videos
+## 9. Team contributions
+
+| Member | Files and responsibilities |
+|---|---|
+| **Reece Gerhart** | `if`/`else` through the whole compiler, with the dangling-else resolution; the `switch` front end (scanner, grammar, AST) and its semantic checks |
+| **Stylianos Regas** | Shared declarations (`ast.h`, tokens, precedence); the logical operators `&&`, `\|\|`, `!` through the whole compiler; `switch` lowering in `tac.c`; jump and label cleanup, the constant-`if` warning, `t5_07`, `t5_08`, the AST audit and the MIPS vs ARM comparison |
+
+The full task breakdown is in [`Contributions.md`](Contributions.md).
+
+Each member also recorded an individual video that explains the code, outlines their assigned tasks, and demonstrates the compiler running.
 
 | Member | Video |
 |---|---|
 | Reece Gerhart | *[paste link]* |
-| Stylianos Regas | *[paste link]* |
+| Stylianos Regas | https://mygcuedu6961-my.sharepoint.com/:v:/g/personal/sregas_my_gcu_edu/IQBPjS5qp4enQKb6NGh-P5d1Ade_3HD-Jg-acp4ct3Dpkho?e=LcL8oL |
 
 ## 10. Known limitations
 

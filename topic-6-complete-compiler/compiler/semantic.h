@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 /* =========================================================================
  *  TOPIC 6 · Compiler Design and Implementation
  * FILE: semantic.h   —   Phase 3 — Semantic analysis
@@ -40,3 +41,43 @@ int performSemanticAnalysis(ASTNode* root);  /* Run semantic checks on AST, retu
 void printSemanticSummary();             /* Print summary of semantic analysis results */
 
 #endif
+=======
+/* =========================================================================
+ *  TOPIC 6 · Compiler Design and Implementation
+ * FILE: semantic.h   —   Phase 3 — Semantic analysis
+ * -------------------------------------------------------------------------
+ * THE PIPELINE, AND WHERE THIS FILE SITS IN IT
+ *   scanner -> parser -> ast -> semantic -> tac -> codegen
+ *                               ^^^^^^^^  this file
+ *
+ * UNCHANGED SINCE TOPIC 5 — the interfaces held, which is the point
+ *
+ * WHAT COMES NEXT
+ *   This is the final milestone.
+ *
+ * ========================================================================= */
+
+#ifndef SEMANTIC_H
+#define SEMANTIC_H
+
+#include "ast.h"
+
+/* SEMANTIC ANALYSIS - WITH FUNCTION SUPPORT
+ * This phase checks the semantic correctness of the program
+ * Ensures variables are declared before use, no redeclarations, etc.
+ * Now supports functions, scopes, parameters, and control flow
+ */
+
+/* SEMANTIC ERROR TRACKING */
+typedef struct {
+    int errorCount;           /* Number of semantic errors found */
+    int warningCount;         /* Number of warnings issued */
+} SemanticInfo;
+
+/* SEMANTIC ANALYSIS FUNCTIONS */
+void initSemantic();                     /* Initialize semantic analyzer */
+int performSemanticAnalysis(ASTNode* root);  /* Run semantic checks on AST, returns 0 if successful */
+void printSemanticSummary();             /* Print summary of semantic analysis results */
+
+#endif
+>>>>>>> 8c6d7fdde2c9bdb78977f3a45c709bef9eae45dd

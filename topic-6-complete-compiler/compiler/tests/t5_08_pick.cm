@@ -1,0 +1,7 @@
+/* Expected output: 5   (the function compared in ../../MIPS_vs_ARM.md) */
+int pick(int a, int b) {
+    int r;
+    if (a > 0 && b > 0) r = a + b; else r = 0;
+    return r;
+}
+int main() { print(pick(2, 3)); return 0; }

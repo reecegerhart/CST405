@@ -1,0 +1,10 @@
+# build output
+*.o
+*.s
+*.tac
+lex.yy.c
+parser.tab.c
+parser.tab.h
+parser.output
+minicompiler
+__pycache__/

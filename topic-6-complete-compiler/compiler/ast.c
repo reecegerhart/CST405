@@ -12,10 +12,6 @@
  * WHAT COMES NEXT
  *   This is the final milestone.
  *
- * YOUR TASK
- *   Everything below marked  TODO (Topic 6)  is yours to write.
- *   Everything else already works — it is the Topic 5 compiler you
- *   have already built and tested.  Do not rewrite it; extend it.
  * ========================================================================= */
 
 /* AST IMPLEMENTATION
@@ -288,7 +284,11 @@ void printAST(ASTNode* node, int level) {
     if (!node) return;
 
     /* Indent based on tree depth */
-    for (int i = 0; i < level; i++) printf("  ");
+    /* List nodes print nothing themselves, so indenting for them would push
+     * their first child too far right. */
+    if (node->type != NODE_STMT_LIST && node->type != NODE_PARAM_LIST &&
+        node->type != NODE_ARG_LIST && node->type != NODE_CASE)
+        for (int i = 0; i < level; i++) printf("  ");
 
     /* Print node based on its type */
     switch(node->type) {

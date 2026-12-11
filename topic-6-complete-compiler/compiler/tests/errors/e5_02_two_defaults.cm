@@ -1,0 +1,10 @@
+/* Expected: SEMANTIC ERROR - Duplicate default (line 7, first on line 6) */
+int main() {
+    int x;
+    x = 2;
+    switch (x) {
+        default: print(1); break;
+        default: print(2); break;
+    }
+    return 0;
+}
