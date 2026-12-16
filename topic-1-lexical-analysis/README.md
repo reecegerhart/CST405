@@ -94,6 +94,7 @@ At this phase the table only knows *which names exist*. Types, scopes and memory
 
 ## Video Links 
 
--Stylianos Regas: Project1LexicalAnalysis.mp4
--Reece Gerhart  https://www.youtube.com/watch?v=osoUiMYyzuY 
+- Stylianos Regas: [Project1LexicalAnalysis.mp4](https://mygcuedu6961-my.sharepoint.com/personal/sregas_my_gcu_edu/_layouts/15/stream.aspx?id=%2Fpersonal%2Fsregas%5Fmy%5Fgcu%5Fedu%2FDocuments%2FVideos%2FClipchamp%2FVideo%20Project%2011%2FExports%2FProject1LexicalAnalysis%2Emp4&ga=1&share=cQoeiulAA4MDRbguCrY2dZ9EEgUDpba7G4AmVFgIN1%5F6J9mKXQ&referrer=StreamWebApp%2EWeb&referrerScenario=AddressBarCopied%2Eview%2E45e5d60d%2D6739%2D4cad%2Dadc3%2Dfc7b2fac4cd5)
+
+- Reece Gerhart  https://www.youtube.com/watch?v=osoUiMYyzuY 
 
