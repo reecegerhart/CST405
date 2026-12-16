@@ -211,5 +211,5 @@ The task split is in [`Contributions.md`](Contributions.md).
 
 | Member | Video |
 |---|---|
-| Reece Gerhart | *[paste link]* |
+| Reece Gerhart | https://youtu.be/tWxtMKvP2y8 |
 | Stylianos Regas | https://mygcuedu6961-my.sharepoint.com/:v:/r/personal/sregas_my_gcu_edu/Documents/Videos/Clipchamp/Video%20Project%2016/Exports/Project6Complete.mp4?d=wd682a1acd08d48739bfc127bd4009994&csf=1&web=1&e=ZVKLCp |
