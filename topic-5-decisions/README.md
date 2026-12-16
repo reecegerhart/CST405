@@ -246,7 +246,7 @@ Each member also recorded an individual video that explains the code, outlines t
 
 | Member | Video |
 |---|---|
-| Reece Gerhart | *[paste link]* |
+| Reece Gerhart | https://www.youtube.com/watch?v=bHaZVspApX4 |
 | Stylianos Regas | https://mygcuedu6961-my.sharepoint.com/:v:/g/personal/sregas_my_gcu_edu/IQBPjS5qp4enQKb6NGh-P5d1Ade_3HD-Jg-acp4ct3Dpkho?e=LcL8oL |
 
 ## 10. Known limitations
