@@ -75,7 +75,7 @@ Each member also recorded an individual video that explains the code, outlines t
 
 | Member | Video |
 |---|---|
-| Reece Gerhart | *[paste link]* |
+| Reece Gerhart | https://www.youtube.com/watch?v=7Kndkyu-9og |
 | Stylianos Regas | https://mygcuedu6961-my.sharepoint.com/:v:/g/personal/sregas_my_gcu_edu/IQBVGrUX3IFATo7DoecPiVj_AWove2ZzTBDq6cuaJ6iAxO4?e=M5e3YC |
 
 ## Requirements
