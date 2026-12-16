@@ -91,3 +91,9 @@ At this phase the table only knows *which names exist*. Types, scopes and memory
 - Line/column tracking is manual (`lineNo`/`colNo` in `scanner.l`) — Flex tracks lines natively via `%option yylineno`, but columns need to be counted by hand for useful error messages.
 - The build is warning-free under `gcc -Wall`.
 - "Tokens recognized" in the summary counts **valid** tokens only; error tokens are counted separately under "Lexical errors".
+
+## Video Links 
+
+-Stylianos Regas: Project1LexicalAnalysis.mp4
+-Reece Gerhart  https://www.youtube.com/watch?v=osoUiMYyzuY 
+
